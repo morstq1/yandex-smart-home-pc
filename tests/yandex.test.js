@@ -116,3 +116,29 @@ test('auto-update compares versions and picks installer asset', () => {
   assert.equal(updateFromRelease({ tag_name: 'v1.2.0', assets: [] }, '1.1.0'), null);
 });
 console.log(`${passed} tests passed`);
+
+const { parseCommand } = require('../app/lib/assistant');
+test('assistant parses memory, power, range and scenario commands', () => {
+  const home = {
+    rooms: [{ id: 'r1', name: 'Кухня' }, { id: 'r2', name: 'Спальня' }],
+    devices: [
+      { id: 'd1', name: 'Люстра', room_id: 'r1', type: 'devices.types.light', capabilities: [
+        { type: 'devices.capabilities.on_off', state: { instance: 'on', value: false } },
+        { type: 'devices.capabilities.range', state: { instance: 'brightness', value: 40 } }] },
+      { id: 'd2', name: 'Торшер', room_id: 'r2', type: 'devices.types.light', capabilities: [
+        { type: 'devices.capabilities.on_off', state: { instance: 'on', value: true } }] },
+    ],
+    scenarios: [{ id: 's1', name: 'Доброе утро' }],
+  };
+  assert.equal(parseCommand('запомни, что я люблю тёплый свет', home).kind, 'remember');
+  assert.equal(parseCommand('что ты помнишь?', home).kind, 'memory');
+  const power = parseCommand('включи свет в кухне', home);
+  assert.equal(power.kind, 'power'); assert.equal(power.on, true);
+  assert.deepEqual(power.devices.map((d) => d.id), ['d1']);
+  const off = parseCommand('выключи всё', home);
+  assert.equal(off.devices.length, 2);
+  const range = parseCommand('яркость люстры на 80', home);
+  assert.equal(range.kind, 'range'); assert.equal(range.value, 80);
+  assert.equal(parseCommand('запусти сценарий доброе утро', home).scenario.id, 's1');
+  assert.equal(parseCommand('расскажи анекдот', home).kind, 'chat');
+});

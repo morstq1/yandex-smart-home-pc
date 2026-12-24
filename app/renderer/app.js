@@ -92,7 +92,7 @@ const api = window.yandexHome || {
   async bootstrap() {
     let settings = {};
     try { settings = JSON.parse(localStorage.getItem('yandex-home-settings') || '{}'); } catch {}
-    return { appName: 'Дом с Алисой для ПК', version: '1.1.2', platform: 'browser', signedIn: false, settings };
+    return { appName: 'Дом с Алисой для ПК', version: '1.2.0', platform: 'browser', signedIn: false, settings };
   },
   async saveSettings(patch) {
     let settings = {};
@@ -109,11 +109,14 @@ const api = window.yandexHome || {
   async runScenario() { return { ok: true }; },
   async deleteDevice() { return { ok: true }; },
   async openExternal(url) { window.open(url, '_blank', 'noopener'); return { ok: true }; },
-  async checkUpdate() { return { current: '1.1.2', update: null }; },
+  async checkUpdate() { return { current: '1.2.0', update: null }; },
   async installUpdate() { throw new Error('Обновление работает в установленном приложении.'); },
   onUpdateProgress() {},
   async minimize() {}, async toggleMaximize() { return false; }, async close() {}, async quit() {},
   onRefreshRequest() {}, onWindowState() {},
+  async openAssistant() { throw new Error('Алиса работает в установленном приложении.'); },
+  async assistantSettings() { return { baseUrl: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', hasKey: false }; },
+  async saveAssistantSettings() { return { hasKey: false }; },
 };
 
 const state = {
@@ -737,8 +740,18 @@ function renderSettings() {
                 : `<button class="button button--primary" style="width:100%" type="button" data-action="login">${icon('shield')}Войти через Яндекс OAuth</button>`}
             </section>
             <section class="settings-card glass">
+              <h2>Алиса</h2>
+              <p>Свой помощник в приложении: голос и текст, память на этом компьютере, команды устройствам и сценариям. Открывается по Ctrl+Alt+A и из трея, работает, когда окно закрыто или свёрнуто. Для голоса и обычных вопросов нужен ваш ключ нейросети (Groq, OpenAI и совместимые) — хранится зашифрованно, команды дому работают и без ключа.</p>
+              <div class="setting-row"><div><strong>Всегда на связи</strong><span>Автозапуск с Windows и закрытие в трей — Алиса отвечает всегда.</span></div>${settingSwitch('assistantAlways')}</div>
+              <label class="custom-color" style="margin-top:12px"><span>Ключ</span><input id="aiKey" type="password" placeholder="${state.assistant?.hasKey ? 'Ключ сохранён — введите новый, чтобы заменить' : 'sk-…'}" style="flex:1;height:42px;padding:0 12px;border-radius:12px;color:var(--text)"></label>
+              <label class="custom-color"><span>Адрес API</span><input id="aiBase" type="text" value="${escapeHtml(state.assistant?.baseUrl || 'https://api.groq.com/openai/v1')}" style="flex:1;height:42px;padding:0 12px;border-radius:12px;color:var(--text)"></label>
+              <label class="custom-color"><span>Модель</span><input id="aiModel" type="text" value="${escapeHtml(state.assistant?.model || 'llama-3.3-70b-versatile')}" style="flex:1;height:42px;padding:0 12px;border-radius:12px;color:var(--text)"></label>
+              <button class="button button--glass" style="width:100%;margin-top:10px" type="button" data-action="save-assistant">${icon('check')}Сохранить Алису</button>
+              <button class="button button--primary" style="width:100%;margin-top:10px" type="button" data-action="open-assistant">${icon('sparkles')}Открыть Алису</button>
+            </section>
+            <section class="settings-card glass">
               <h2>Обновления приложения</h2>
-              <p>${state.update ? `Доступна версия ${escapeHtml(state.update.version)}. Приложение скачает её с GitHub и обновится само.` : `Версия ${escapeHtml(state.bootstrap?.version || '1.1.2')}. Новые версии выходят на GitHub, приложение проверяет их при запуске.`}</p>
+              <p>${state.update ? `Доступна версия ${escapeHtml(state.update.version)}. Приложение скачает её с GitHub и обновится само.` : `Версия ${escapeHtml(state.bootstrap?.version || '1.2.0')}. Новые версии выходят на GitHub, приложение проверяет их при запуске.`}</p>
               ${state.update
                 ? `<button class="button button--primary" style="width:100%" type="button" data-action="install-update">${icon('download')}Обновить до ${escapeHtml(state.update.version)}</button>`
                 : `<button class="button button--glass" style="width:100%" type="button" data-action="check-update">${icon('refresh')}Проверить обновления</button>`}
@@ -748,7 +761,7 @@ function renderSettings() {
               <h2>Что умеет API</h2>
               <p>Управление устройствами, группами и запуск сценариев работают через официальный API умного дома Яндекса.</p>
               <p>Добавление устройств, редактирование комнат и сценариев, а также сброс к заводским настройкам Яндекс оставляет мобильному приложению «Дом с Алисой». Здесь нет фейковых кнопок для этих действий.</p>
-              <p style="margin-bottom:0">Версия ${escapeHtml(state.bootstrap?.version || '1.1.2')} · открытый код на GitHub · неофициальный клиент для ПК</p>
+              <p style="margin-bottom:0">Версия ${escapeHtml(state.bootstrap?.version || '1.2.0')} · открытый код на GitHub · неофициальный клиент для ПК</p>
             </section>
           </aside>
         </div>
@@ -1201,7 +1214,19 @@ async function handleAction(button, event) {
   const action = button.dataset.action;
   const kind = button.dataset.kind || 'device';
   const id = button.dataset.id;
-  if (action === 'check-update') {
+  if (action === 'open-assistant') {
+    await api.openAssistant?.();
+  } else if (action === 'save-assistant') {
+    const patch = {
+      baseUrl: $('#aiBase')?.value || '',
+      model: $('#aiModel')?.value || '',
+    };
+    const key = $('#aiKey')?.value?.trim();
+    if (key) patch.key = key;
+    state.assistant = await api.saveAssistantSettings(patch);
+    toast('Настройки Алисы сохранены');
+    render();
+  } else if (action === 'check-update') {
     button.disabled = true;
     try {
       const result = await api.checkUpdate();
@@ -1330,6 +1355,7 @@ async function handleAction(button, event) {
 
 function bindEvents() {
   hydrateIcons();
+  $('#aliceCard')?.addEventListener('click', () => api.openAssistant?.());
   $('#updateButton')?.addEventListener('click', async () => {
     const button = $('#updateButton');
     const label = $('#updateButtonLabel');
@@ -1446,6 +1472,7 @@ async function init() {
   bindEvents();
   try {
     state.bootstrap = await api.bootstrap();
+    try { state.assistant = await api.assistantSettings(); } catch {}
     state.settings = {
       theme: 'dark', glass: 78, background: 'aurora', compact: false, reduceMotion: false,
       autoRefresh: true, closeToTray: true, autostart: false, favorites: [], householdId: '', roomId: 'all', view: 'home',

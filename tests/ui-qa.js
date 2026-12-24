@@ -29,7 +29,7 @@ const { chromium } = require('../../.test-deps/node_modules/playwright-core');
       installUpdate: async () => ({ ok: true }), onUpdateProgress: () => {},
       minimize: async () => {}, toggleMaximize: async () => false,
       close: async () => {}, quit: async () => {},
-      onRefreshRequest: () => {}, onWindowState: () => {},
+      onRefreshRequest: () => {}, onWindowState: () => {}, openAssistant: async () => ({}), assistantSettings: async () => ({ baseUrl: 'https://api.groq.com/openai/v1', model: 'm', hasKey: false }), saveAssistantSettings: async () => ({ hasKey: true }),
     };`);
   const url = `file://${path.resolve(__dirname, '../app/renderer/index.html')}`;
   await page.goto(url);

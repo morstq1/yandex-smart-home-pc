@@ -16,10 +16,12 @@ const {
   friendlyApiError,
 } = require('./lib/yandex');
 const { UPDATE_REPO, updateFromRelease } = require('./lib/updater');
+const { parseCommand, hasCapability, isOn, plural } = require('./lib/assistant');
 
 const APP_NAME = 'Дом с Алисой для ПК';
 let mainWindow = null;
 let authWindow = null;
+let assistantWindow = null;
 let tray = null;
 let isQuitting = false;
 let oauthToken = '';
@@ -58,6 +60,7 @@ const DEFAULT_SETTINGS = {
   autoRefresh: true,
   closeToTray: true,
   autostart: false,
+  assistantAlways: false,
   favorites: [],
   householdId: '',
   roomId: 'all',
@@ -78,6 +81,7 @@ function saveSettings(patch) {
   }
   next.glass = Math.max(35, Math.min(100, Number(next.glass) || DEFAULT_SETTINGS.glass));
   next.favorites = Array.isArray(next.favorites) ? [...new Set(next.favorites.filter((x) => typeof x === 'string'))].slice(0, 500) : [];
+  if (next.assistantAlways) { next.autostart = true; next.closeToTray = true; }
   writeJson(userFile('settings.json'), next);
   applyAutostart(Boolean(next.autostart));
   return next;
@@ -239,6 +243,7 @@ function createTray() {
     tray = new Tray(image);
     tray.setToolTip(APP_NAME);
     tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Алиса (Ctrl+Alt+A)', click: toggleAssistant },
       { label: 'Открыть умный дом', click: showMainWindow },
       { label: 'Обновить устройства', click: () => { showMainWindow(); mainWindow?.webContents.send('home:refresh-request'); } },
       { type: 'separator' },
@@ -451,6 +456,215 @@ function requireString(value, label) {
   return value;
 }
 
+
+// ---- Built-in assistant ("своя Алиса") ----
+function assistantMemoryFile() { return userFile('assistant-memory.json'); }
+function loadMemory() {
+  const saved = readJson(assistantMemoryFile(), []);
+  return Array.isArray(saved) ? saved.filter((x) => typeof x === 'string').slice(0, 200) : [];
+}
+function saveMemory(facts) { writeJson(assistantMemoryFile(), facts.slice(0, 200)); }
+
+function loadAssistantSettings() {
+  const saved = readJson(userFile('assistant.json'), {});
+  let key = '';
+  try {
+    if (saved?.key && saved.encrypted && safeStorage.isEncryptionAvailable()) {
+      key = safeStorage.decryptString(Buffer.from(saved.key, 'base64'));
+    }
+  } catch {}
+  return {
+    baseUrl: typeof saved?.baseUrl === 'string' && saved.baseUrl ? saved.baseUrl : 'https://api.groq.com/openai/v1',
+    model: typeof saved?.model === 'string' && saved.model ? saved.model : 'llama-3.3-70b-versatile',
+    sttModel: typeof saved?.sttModel === 'string' && saved.sttModel ? saved.sttModel : 'whisper-large-v3-turbo',
+    key,
+  };
+}
+function saveAssistantSettings(patch) {
+  const current = loadAssistantSettings();
+  const next = { ...current };
+  if (typeof patch?.baseUrl === 'string') next.baseUrl = patch.baseUrl.trim().replace(/\/$/, '');
+  if (typeof patch?.model === 'string') next.model = patch.model.trim();
+  if (typeof patch?.sttModel === 'string') next.sttModel = patch.sttModel.trim();
+  if (typeof patch?.key === 'string') next.key = patch.key.trim();
+  const stored = { baseUrl: next.baseUrl, model: next.model, sttModel: next.sttModel, encrypted: false, key: '' };
+  if (next.key && safeStorage.isEncryptionAvailable()) {
+    stored.key = safeStorage.encryptString(next.key).toString('base64');
+    stored.encrypted = true;
+  }
+  writeJson(userFile('assistant.json'), stored);
+  return { baseUrl: next.baseUrl, model: next.model, sttModel: next.sttModel, hasKey: Boolean(next.key) };
+}
+
+function toggleAssistant() {
+  if (assistantWindow && !assistantWindow.isDestroyed()) {
+    if (assistantWindow.isVisible()) assistantWindow.hide();
+    else { assistantWindow.show(); assistantWindow.focus(); }
+    return;
+  }
+  const { screen } = require('electron');
+  const area = screen.getPrimaryDisplay().workArea;
+  assistantWindow = new BrowserWindow({
+    width: 430, height: 660,
+    x: area.x + area.width - 454, y: area.y + area.height - 684,
+    show: false, frame: false, transparent: false, backgroundColor: '#14141c',
+    alwaysOnTop: true, skipTaskbar: true, resizable: false,
+    icon: iconPath(), title: 'Алиса', autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
+    },
+  });
+  assistantWindow.loadFile(path.join(__dirname, 'renderer', 'assistant.html'));
+  assistantWindow.once('ready-to-show', () => { assistantWindow?.show(); assistantWindow?.focus(); });
+  assistantWindow.on('closed', () => { assistantWindow = null; });
+  assistantWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  assistantWindow.webContents.session.setPermissionRequestHandler((_c, permission, callback) => callback(permission === 'media'));
+}
+
+async function assistantHome() {
+  const raw = await yandexRequest('/user/info');
+  return {
+    devices: raw.devices || [],
+    rooms: raw.rooms || [],
+    scenarios: raw.scenarios || [],
+    households: raw.households || [],
+  };
+}
+
+async function llmChat(text, home) {
+  const cfg = loadAssistantSettings();
+  if (!cfg.key) return null;
+  const memory = loadMemory();
+  const deviceList = home.devices.map((d) => d.name).slice(0, 60).join(', ');
+  const response = await fetch(`${cfg.baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: cfg.model,
+      messages: [
+        { role: 'system', content: `Ты Алиса — домашний помощник в приложении умного дома пользователя. Отвечай по-русски, коротко и тепло. Память о пользователе: ${memory.join('; ') || 'пока пусто'}. Устройства дома: ${deviceList || 'нет'}. Управлением устройствами занимается приложение по командам вида «включи свет в кухне» — если просят такое, подскажи формулировку.` },
+        { role: 'user', content: text },
+      ],
+      max_tokens: 400,
+    }),
+  });
+  if (!response.ok) throw new Error('Нейросеть не ответила. Проверьте ключ и модель в настройках Алисы.');
+  const payload = await response.json();
+  return payload.choices?.[0]?.message?.content?.trim() || null;
+}
+
+async function assistantAsk(rawText) {
+  const text = String(rawText || '').slice(0, 500);
+  let home = { devices: [], rooms: [], scenarios: [] };
+  try { home = await assistantHome(); } catch { /* memory/chat still work signed out */ }
+  const cmd = parseCommand(text, home);
+  const names = (list) => list.map((d) => `«${d.name}»`).join(', ');
+  switch (cmd.kind) {
+    case 'empty': return { reply: 'Я слушаю. Скажите команду или вопрос.' };
+    case 'greeting': return { reply: 'Привет! Чем помочь дому?' };
+    case 'time': return { reply: `Сейчас ${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}.` };
+    case 'date': return { reply: `Сегодня ${new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}.` };
+    case 'help': return { reply: 'Могу: включать и выключать устройства и свет по комнатам («включи свет в кухне», «выключи всё»), менять яркость и температуру, запускать сценарии по имени, говорить, что включено и какая температура дома. Память: «запомни, что…», «что ты помнишь?», «забудь…». С ключом нейросети в настройках отвечаю и на обычные вопросы. Вызываюсь по Ctrl+Alt+A, даже когда приложение свёрнуто в трей.' };
+    case 'remember': {
+      const facts = loadMemory();
+      if (!facts.includes(cmd.fact)) { facts.push(cmd.fact); saveMemory(facts); }
+      return { reply: `Запомнила: ${cmd.fact}.` };
+    }
+    case 'memory': {
+      const facts = loadMemory();
+      return { reply: facts.length ? `Я помню:\n• ${facts.join('\n• ')}` : 'Пока ничего не запомнила. Скажите «запомни, что…».' };
+    }
+    case 'forget': {
+      if (/^(все|всё|всю память)/.test(cmd.query)) { saveMemory([]); return { reply: 'Хорошо, я всё забыла.' }; }
+      const facts = loadMemory();
+      const kept = facts.filter((f) => !f.toLowerCase().includes(cmd.query));
+      saveMemory(kept);
+      return { reply: kept.length === facts.length ? 'Такого в памяти не нашла.' : 'Забыла.' };
+    }
+    case 'temperature': {
+      const sensors = home.devices.filter((d) => /sensor/.test(d.type || ''));
+      const read = (instance) => {
+        for (const d of sensors) {
+          const prop = (d.properties || []).find((p) => (p.state?.instance || p.parameters?.instance) === instance);
+          if (prop && typeof prop.state?.value === 'number') return prop.state.value;
+        }
+        return null;
+      };
+      const temp = read('temperature');
+      const humidity = read('humidity');
+      if (temp === null) return { reply: 'Датчиков температуры в доме не вижу.' };
+      return { reply: `Дома ${temp}°C${humidity !== null ? `, влажность ${humidity}%` : ''}.` };
+    }
+    case 'what-on': {
+      const on = home.devices.filter((d) => isOn(d));
+      return { reply: on.length ? `Сейчас работает ${on.length} ${plural(on.length, ['устройство', 'устройства', 'устройств'])}: ${names(on)}.` : 'Сейчас всё выключено.' };
+    }
+    case 'scenario': {
+      await yandexRequest(`/scenarios/${encodeURIComponent(cmd.scenario.id)}/actions`, { method: 'POST', body: {} });
+      return { reply: `Запустила сценарий «${cmd.scenario.name}».` };
+    }
+    case 'scenario-not-found':
+      return { reply: home.scenarios.length ? `Такого сценария не нашла. Есть: ${home.scenarios.map((s) => `«${s.name}»`).join(', ')}.` : 'Сценариев в доме пока нет.' };
+    case 'device-not-found':
+      return { reply: 'Не поняла, какое устройство. Назовите его как в приложении или скажите комнату, например «включи свет в кухне».' };
+    case 'power': {
+      for (const device of cmd.devices) {
+        await yandexRequest('/devices/actions', {
+          method: 'POST',
+          body: deviceActionBody(device.id, { type: 'devices.capabilities.on_off', instance: 'on', value: cmd.on }),
+        });
+      }
+      mainWindow?.webContents.send('home:refresh-request');
+      return { reply: cmd.all
+        ? `${cmd.on ? 'Включила' : 'Выключила'} всё: ${cmd.devices.length} ${plural(cmd.devices.length, ['устройство', 'устройства', 'устройств'])}.`
+        : `${cmd.on ? 'Включила' : 'Выключила'} ${names(cmd.devices)}.` };
+    }
+    case 'range': {
+      const replies = [];
+      for (const device of cmd.devices) {
+        const cap = (device.capabilities || []).find((c) => String(c.type).includes('range')
+          && (c.state?.instance === cmd.instance || c.parameters?.instance === cmd.instance));
+        const current = typeof cap?.state?.value === 'number' ? cap.state.value : (cmd.instance === 'brightness' ? 50 : 22);
+        const min = cap?.parameters?.range?.min ?? (cmd.instance === 'brightness' ? 0 : 16);
+        const max = cap?.parameters?.range?.max ?? (cmd.instance === 'brightness' ? 100 : 30);
+        const value = Math.max(min, Math.min(max, cmd.value !== null ? cmd.value : current + cmd.delta));
+        await yandexRequest('/devices/actions', {
+          method: 'POST',
+          body: deviceActionBody(device.id, { type: 'devices.capabilities.range', instance: cmd.instance, value }),
+        });
+        replies.push(`«${device.name}» — ${value}${cmd.instance === 'brightness' ? '%' : '°C'}`);
+      }
+      mainWindow?.webContents.send('home:refresh-request');
+      return { reply: `Готово: ${replies.join(', ')}.` };
+    }
+    default: {
+      const reply = await llmChat(text, home).catch((error) => { throw error; });
+      if (reply) return { reply };
+      return { reply: 'Команды дому я понимаю сразу, а для обычных вопросов нужен ключ нейросети — он вводится в настройках, в карточке «Алиса». Спросите «что ты умеешь?» — расскажу команды.' };
+    }
+  }
+}
+
+async function assistantTranscribe(base64, mime) {
+  const cfg = loadAssistantSettings();
+  if (!cfg.key) throw new Error('Для голоса нужен ключ нейросети в настройках, в карточке «Алиса» — распознавание идёт через него. Текстом команды работают без ключа.');
+  const data = Buffer.from(String(base64 || ''), 'base64');
+  if (!data.length || data.length > 12 * 1024 * 1024) throw new Error('Запись слишком длинная.');
+  const form = new FormData();
+  form.append('file', new Blob([data], { type: mime || 'audio/webm' }), 'voice.webm');
+  form.append('model', cfg.sttModel);
+  form.append('language', 'ru');
+  const response = await fetch(`${cfg.baseUrl}/audio/transcriptions`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${cfg.key}` },
+    body: form,
+  });
+  if (!response.ok) throw new Error('Голос не распознался. Проверьте ключ и модель распознавания в настройках Алисы.');
+  const payload = await response.json();
+  return String(payload.text || '').trim();
+}
+
 function registerIpc() {
   ipcMain.handle('app:bootstrap', () => ({
     appName: APP_NAME,
@@ -514,6 +728,17 @@ function registerIpc() {
   });
   ipcMain.handle('window:close', () => mainWindow?.close());
   ipcMain.handle('window:quit', () => { isQuitting = true; app.quit(); });
+  ipcMain.handle('assistant:open', () => { toggleAssistant(); return { ok: true }; });
+  ipcMain.handle('assistant:hide', () => { assistantWindow?.hide(); return { ok: true }; });
+  ipcMain.handle('assistant:ask', (_event, text) => assistantAsk(text));
+  ipcMain.handle('assistant:transcribe', (_event, base64, mime) => assistantTranscribe(base64, mime));
+  ipcMain.handle('assistant:memory', () => loadMemory());
+  ipcMain.handle('assistant:forget-all', () => { saveMemory([]); return { ok: true }; });
+  ipcMain.handle('assistant:settings', () => {
+    const cfg = loadAssistantSettings();
+    return { baseUrl: cfg.baseUrl, model: cfg.model, sttModel: cfg.sttModel, hasKey: Boolean(cfg.key) };
+  });
+  ipcMain.handle('assistant:settings-save', (_event, patch) => saveAssistantSettings(patch || {}));
 }
 
 app.on('second-instance', showMainWindow);
@@ -523,6 +748,7 @@ app.whenReady().then(() => {
   createTray();
   applyAutostart(Boolean(loadSettings().autostart));
   try {
+    globalShortcut.register('Control+Alt+A', toggleAssistant);
     globalShortcut.register('Control+Alt+H', () => {
       if (mainWindow?.isVisible()) mainWindow.hide();
       else showMainWindow();
@@ -537,5 +763,7 @@ app.on('before-quit', () => {
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  // Stay resident in the tray so the assistant answers on Ctrl+Alt+A
+  // even with the main window closed. Quit lives in the tray menu.
+  if (!tray && process.platform !== 'darwin') app.quit();
 });

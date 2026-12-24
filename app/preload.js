@@ -24,4 +24,12 @@ contextBridge.exposeInMainWorld('yandexHome', {
   onUpdateProgress: (callback) => ipcRenderer.on('update:progress', (_event, state) => callback(state)),
   onRefreshRequest: (callback) => ipcRenderer.on('home:refresh-request', callback),
   onWindowState: (callback) => ipcRenderer.on('window:state', (_event, state) => callback(state)),
+  openAssistant: () => ipcRenderer.invoke('assistant:open'),
+  assistantHide: () => ipcRenderer.invoke('assistant:hide'),
+  assistantAsk: (text) => ipcRenderer.invoke('assistant:ask', text),
+  assistantTranscribe: (base64, mime) => ipcRenderer.invoke('assistant:transcribe', base64, mime),
+  assistantMemory: () => ipcRenderer.invoke('assistant:memory'),
+  assistantForgetAll: () => ipcRenderer.invoke('assistant:forget-all'),
+  assistantSettings: () => ipcRenderer.invoke('assistant:settings'),
+  saveAssistantSettings: (patch) => ipcRenderer.invoke('assistant:settings-save', patch),
 });
