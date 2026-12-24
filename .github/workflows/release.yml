@@ -37,7 +37,11 @@ jobs:
       - name: Build installer
         shell: pwsh
         run: |
-          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 build/installer.nsi
+          $makensis = (Get-ChildItem "C:\Program Files (x86)\NSIS","C:\Program Files\NSIS" -Filter makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+          if (-not $makensis) { $makensis = (Get-Command makensis -ErrorAction Stop).Source }
+          Write-Host "makensis: $makensis"
+          & $makensis /V2 build/installer.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Item build/Yandex-Smart-Home-PC-Setup.exe | Select-Object Name, Length
       - name: Attach to release
         env:
