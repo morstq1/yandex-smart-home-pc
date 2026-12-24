@@ -40,7 +40,7 @@ jobs:
           $makensis = (Get-ChildItem "C:\Program Files (x86)\NSIS","C:\Program Files\NSIS" -Filter makensis.exe -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
           if (-not $makensis) { $makensis = (Get-Command makensis -ErrorAction Stop).Source }
           Write-Host "makensis: $makensis"
-          & $makensis /V2 build/installer.nsi
+          & $makensis /V2 "/DSRC_DIR=$PWD\build\YandexHomePC-win32-x64" "/DICON_FILE=$PWD\app\assets\icon.ico" "/DOUT_FILE=$PWD\build\Yandex-Smart-Home-PC-Setup.exe" build/installer.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Item build/Yandex-Smart-Home-PC-Setup.exe | Select-Object Name, Length
       - name: Attach to release
