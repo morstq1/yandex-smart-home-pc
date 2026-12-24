@@ -4,9 +4,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 (async () => {
-  const { NtExecutable, NtExecutableResource, Resource, Data } = await import(
-    '../../geoo-exe-build/tools/node_modules/resedit/dist/index.js'
-  );
+  let resedit;
+  try {
+    resedit = await import('resedit');
+  } catch {
+    resedit = await import('../../geoo-exe-build/tools/node_modules/resedit/dist/index.js');
+  }
+  const { NtExecutable, NtExecutableResource, Resource, Data } = resedit;
   const root = path.resolve(__dirname, '..');
   const exePath = path.join(root, 'build', 'YandexHomePC-win32-x64', 'YandexHomePC.exe');
   const icoPath = path.join(root, 'app', 'assets', 'icon.ico');

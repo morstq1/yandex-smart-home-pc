@@ -1,0 +1,45 @@
+name: Release installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the installer to
+        required: true
+        default: v1.1.1
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Electron and resedit
+        run: npm install --no-save electron@33.4.11 resedit
+      - name: Assemble app
+        shell: pwsh
+        run: |
+          $dst = "build/YandexHomePC-win32-x64"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item "node_modules/electron/dist/*" $dst -Recurse -Force
+          Rename-Item "$dst/electron.exe" "YandexHomePC.exe"
+          Remove-Item "$dst/resources/default_app.asar" -Force -ErrorAction SilentlyContinue
+          Get-ChildItem "$dst/locales" -Filter *.pak | Where-Object { $_.Name -notin @('ru.pak','en-US.pak') } | Remove-Item -Force
+          Copy-Item "app" "$dst/resources/app" -Recurse -Force
+          node build/patch-exe.js
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+      - name: Build installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /V2 build/installer.nsi
+          Get-Item build/Yandex-Smart-Home-PC-Setup.exe | Select-Object Name, Length
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.tag }}" build/Yandex-Smart-Home-PC-Setup.exe --clobber

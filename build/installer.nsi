@@ -8,13 +8,20 @@ SetCompressorDictSize 64
 !define APP_NAME "Дом с Алисой для ПК"
 !define APP_VERSION "1.1.1"
 !define PUBLISHER "morstq"
-!define SRC_DIR "/home/hatch/workspace/yandex-smart-home-pc/build/YandexHomePC-win32-x64"
-!define ICON_FILE "/home/hatch/workspace/yandex-smart-home-pc/app/assets/icon.ico"
+!ifndef SRC_DIR
+  !define SRC_DIR "${__FILEDIR__}/YandexHomePC-win32-x64"
+!endif
+!ifndef ICON_FILE
+  !define ICON_FILE "${__FILEDIR__}/../app/assets/icon.ico"
+!endif
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YandexHomePC"
 !define INSTALL_KEY "Software\YandexHomePC"
 
 Name "${APP_NAME}"
-OutFile "/home/hatch/workspace/goals/goal/files/Yandex-Smart-Home-PC-Setup.exe"
+!ifndef OUT_FILE
+  !define OUT_FILE "${__FILEDIR__}/Yandex-Smart-Home-PC-Setup.exe"
+!endif
+OutFile "${OUT_FILE}"
 InstallDir "$LOCALAPPDATA\YandexHomePC"
 InstallDirRegKey HKCU "${INSTALL_KEY}" "InstallDir"
 RequestExecutionLevel user
@@ -48,7 +55,7 @@ Section "Дом с Алисой для ПК" SecMain
   Pop $0
 
   SetOutPath "$INSTDIR"
-  File /r "${SRC_DIR}\*.*"
+  File /r "${SRC_DIR}/*.*"
 
   WriteRegStr HKCU "${INSTALL_KEY}" "InstallDir" "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
