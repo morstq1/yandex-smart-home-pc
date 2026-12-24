@@ -1,4 +1,4 @@
-Unicode true
+﻿Unicode true
 SetCompressor lzma
 SetCompressorDictSize 64
 
