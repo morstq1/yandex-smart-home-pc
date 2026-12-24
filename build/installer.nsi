@@ -9,17 +9,17 @@ SetCompressorDictSize 64
 !define APP_VERSION "1.1.1"
 !define PUBLISHER "morstq"
 !ifndef SRC_DIR
-  !define SRC_DIR "${__FILEDIR__}/YandexHomePC-win32-x64"
+  !define SRC_DIR "${__FILEDIR__}\YandexHomePC-win32-x64"
 !endif
 !ifndef ICON_FILE
-  !define ICON_FILE "${__FILEDIR__}/../app/assets/icon.ico"
+  !define ICON_FILE "${__FILEDIR__}\..\app\assets\icon.ico"
 !endif
 !define UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\YandexHomePC"
 !define INSTALL_KEY "Software\YandexHomePC"
 
 Name "${APP_NAME}"
 !ifndef OUT_FILE
-  !define OUT_FILE "${__FILEDIR__}/Yandex-Smart-Home-PC-Setup.exe"
+  !define OUT_FILE "${__FILEDIR__}\Yandex-Smart-Home-PC-Setup.exe"
 !endif
 OutFile "${OUT_FILE}"
 InstallDir "$LOCALAPPDATA\YandexHomePC"
@@ -55,7 +55,7 @@ Section "Дом с Алисой для ПК" SecMain
   Pop $0
 
   SetOutPath "$INSTDIR"
-  File /r "${SRC_DIR}/*.*"
+  File /r "${SRC_DIR}\*.*"
 
   WriteRegStr HKCU "${INSTALL_KEY}" "InstallDir" "$INSTDIR"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
