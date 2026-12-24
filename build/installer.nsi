@@ -6,7 +6,7 @@ SetCompressorDictSize 64
 !include "FileFunc.nsh"
 
 !define APP_NAME "Дом с Алисой для ПК"
-!define APP_VERSION "1.1.0"
+!define APP_VERSION "1.1.1"
 !define PUBLISHER "morstq"
 !define SRC_DIR "/home/hatch/workspace/yandex-smart-home-pc/build/YandexHomePC-win32-x64"
 !define ICON_FILE "/home/hatch/workspace/yandex-smart-home-pc/app/assets/icon.ico"
@@ -21,7 +21,7 @@ RequestExecutionLevel user
 ShowInstDetails show
 ShowUninstDetails show
 
-VIProductVersion "1.1.0.0"
+VIProductVersion "1.1.1.0"
 VIAddVersionKey /LANG=1049 "ProductName" "${APP_NAME}"
 VIAddVersionKey /LANG=1049 "FileDescription" "Установщик умного дома Яндекса для ПК"
 VIAddVersionKey /LANG=1049 "CompanyName" "${PUBLISHER}"

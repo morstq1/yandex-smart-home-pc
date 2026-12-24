@@ -115,7 +115,7 @@ def cmd_push():
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     author = {"name": "morstq", "email": "morstq1@users.noreply.github.com", "date": now}
     commit = call("POST", f"/repos/{OWNER}/{REPO}/git/commits", {
-        "message": f"Дом с Алисой для ПК {version()}: иконки Lucide, звонки станций и радионяня, автообновление",
+        "message": f"Дом с Алисой для ПК {version()}: без демо, связь станций сценариями",
         "tree": tree["sha"], "parents": [base], "author": author})
     try:
         call("POST", f"/repos/{OWNER}/{REPO}/git/refs",

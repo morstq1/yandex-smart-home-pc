@@ -14,10 +14,28 @@ const { chromium } = require('../../.test-deps/node_modules/playwright-core');
   const errors = [];
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   page.on('pageerror', (error) => errors.push(error.message));
-  const url = `file://${path.resolve(__dirname, '../app/renderer/index.html')}?demo=1`;
+  const fixture = require('node:fs').readFileSync(path.resolve(__dirname, 'fixture-home.js'), 'utf8');
+  await page.addInitScript(`${fixture}
+    window.yandexHome = {
+      bootstrap: async () => ({ appName: 'Дом с Алисой для ПК', version: '1.1.1', platform: 'win32', signedIn: true, settings: {} }),
+      saveSettings: async (patch) => patch,
+      login: async () => ({ ok: true }), logout: async () => ({ ok: true }),
+      loadHome: async () => structuredClone(window.YANDEX_HOME_FIXTURE),
+      loadDevice: async () => ({}), loadGroup: async () => ({}),
+      deviceAction: async () => ({ ok: true }), groupAction: async () => ({ ok: true }),
+      runScenario: async () => ({ ok: true }), deleteDevice: async () => ({ ok: true }),
+      openExternal: async () => ({ ok: true }),
+      checkUpdate: async () => ({ current: '1.1.1', update: null }),
+      installUpdate: async () => ({ ok: true }), onUpdateProgress: () => {},
+      minimize: async () => {}, toggleMaximize: async () => false,
+      close: async () => {}, quit: async () => {},
+      onRefreshRequest: () => {}, onWindowState: () => {},
+    };`);
+  const url = `file://${path.resolve(__dirname, '../app/renderer/index.html')}`;
   await page.goto(url);
   await page.waitForSelector('.device-card, .scenario-card');
-  assert.match(await page.locator('body').innerText(), /Демо-режим/);
+  assert.match(await page.locator('body').innerText(), /Яндекс подключён/);
+  assert.doesNotMatch(await page.locator('body').innerText(), /Демо/);
   assert.equal(await page.locator('.summary-card').count(), 4);
   await page.screenshot({ path: path.resolve(__dirname, '../screenshots/home-dark.png') });
 

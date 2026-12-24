@@ -60,8 +60,6 @@ const ACTION_TYPES = new Set([
   'devices.capabilities.mode',
   'devices.capabilities.toggle',
   'devices.capabilities.video_stream',
-  'devices.capabilities.quasar',
-  'devices.capabilities.quasar.server_action',
 ]);
 
 function validateAction(action) {
@@ -77,10 +75,6 @@ function validateAction(action) {
   }
   if (valueType === 'number' && !Number.isFinite(value)) throw new Error('Некорректное числовое значение.');
   if (valueType === 'string' && value.length > 128) throw new Error('Слишком длинное значение команды.');
-  if (type.startsWith('devices.capabilities.quasar')) {
-    const text = type.endsWith('server_action') ? value : value?.text;
-    if (typeof text !== 'string' || !text.trim() || text.length > 100) throw new Error('Текст для станции должен быть от 1 до 100 символов.');
-  }
   if (value && typeof value === 'object') {
     const entries = Object.entries(value);
     const invalid = entries.some(([k, v]) => {

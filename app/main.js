@@ -458,7 +458,6 @@ function registerIpc() {
     platform: process.platform,
     signedIn: Boolean(loadToken()),
     settings: loadSettings(),
-    demo: process.env.YANDEX_HOME_DEMO === '1' || process.argv.includes('--demo'),
   }));
   ipcMain.handle('settings:save', (_event, patch) => saveSettings(patch));
   ipcMain.handle('update:check', () => checkForUpdate());

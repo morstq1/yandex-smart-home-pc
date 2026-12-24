@@ -92,7 +92,7 @@ const api = window.yandexHome || {
   async bootstrap() {
     let settings = {};
     try { settings = JSON.parse(localStorage.getItem('yandex-home-settings') || '{}'); } catch {}
-    return { appName: 'Дом с Алисой для ПК', version: '1.1.0', platform: 'browser', signedIn: false, settings, demo: new URLSearchParams(location.search).get('demo') === '1' };
+    return { appName: 'Дом с Алисой для ПК', version: '1.1.1', platform: 'browser', signedIn: false, settings };
   },
   async saveSettings(patch) {
     let settings = {};
@@ -109,7 +109,7 @@ const api = window.yandexHome || {
   async runScenario() { return { ok: true }; },
   async deleteDevice() { return { ok: true }; },
   async openExternal(url) { window.open(url, '_blank', 'noopener'); return { ok: true }; },
-  async checkUpdate() { return { current: '1.1.0', update: null }; },
+  async checkUpdate() { return { current: '1.1.1', update: null }; },
   async installUpdate() { throw new Error('Обновление работает в установленном приложении.'); },
   onUpdateProgress() {},
   async minimize() {}, async toggleMaximize() { return false; }, async close() {}, async quit() {},
@@ -120,7 +120,6 @@ const state = {
   bootstrap: null,
   settings: {},
   signedIn: false,
-  demo: false,
   loading: false,
   home: null,
   view: 'home',
@@ -392,7 +391,13 @@ function metaText(entity, kind = 'device') {
 function favoriteKey(kind, id) { return `${kind}:${id}`; }
 function isFavorite(kind, id) { return (state.settings.favorites || []).includes(favoriteKey(kind, id)); }
 
+function cleanError(message) {
+  return String(message || '')
+    .replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, '')
+    .replace(/^Error:\s*/, '');
+}
 function toast(message, type = 'success') {
+  message = cleanError(message);
   const el = document.createElement('div');
   el.className = `toast toast--${type}`;
   el.innerHTML = `${icon(type === 'error' ? 'alert' : 'check')}<span>${escapeHtml(message)}</span>`;
@@ -411,13 +416,11 @@ function updateShell() {
   $('#navRoomCount').textContent = state.home ? String(rooms().length) : '';
   $$('.side-nav__item[data-view]').forEach((button) => button.classList.toggle('is-active', button.dataset.view === state.view));
   const pill = $('#connectionPill');
-  pill.className = `connection-pill ${state.demo ? 'is-demo' : state.signedIn ? 'is-online' : ''}`;
-  pill.querySelector('span').textContent = state.demo ? 'Демо-режим' : state.signedIn ? 'Яндекс подключён' : 'Не подключено';
-  $('#accountChip').innerHTML = state.demo
-    ? '<strong>Демо-дом</strong>Войдите через OAuth, чтобы увидеть свои устройства.'
-    : state.signedIn
-      ? `<strong>Аккаунт Яндекса</strong>${state.lastUpdated ? `Обновлено в ${state.lastUpdated.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'Устройства загружаются'}`
-      : '<strong>Вход через OAuth</strong>Без кодов и ручных настроек.';
+  pill.className = `connection-pill ${state.signedIn ? 'is-online' : ''}`;
+  pill.querySelector('span').textContent = state.signedIn ? 'Яндекс подключён' : 'Не подключено';
+  $('#accountChip').innerHTML = state.signedIn
+    ? `<strong>Аккаунт Яндекса</strong>${state.lastUpdated ? `Обновлено в ${state.lastUpdated.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}` : 'Устройства загружаются'}`
+    : '<strong>Вход через OAuth</strong>Без кодов и ручных настроек.';
   $('#refreshButton').classList.toggle('is-spinning', state.loading);
 }
 
@@ -567,12 +570,10 @@ function renderLogin() {
         <h2>Войти в аккаунт</h2>
         <p>Откроется официальная страница Яндекса. Войдите в свой аккаунт и разрешите доступ к умному дому — приложение само получит разрешение. Никакой код копировать и вставлять не нужно.</p>
         <button class="button button--primary" id="loginButton" type="button">${icon('shield')}Войти через Яндекс OAuth</button>
-        <button class="button button--glass login-panel__demo" id="demoButton" type="button">${icon('sparkles')}Посмотреть демо-дом</button>
         <div class="login-note">${icon('check')}<span>Пароль вводится только на странице Яндекса и не попадает в приложение. Разрешение хранится зашифрованно на этом компьютере.</span></div>
       </section>
     </div>`;
   $('#loginButton').addEventListener('click', login);
-  $('#demoButton').addEventListener('click', enterDemo);
 }
 
 function renderLoading() {
@@ -597,7 +598,7 @@ function renderHome() {
       <section class="hero glass">
         <div class="hero__copy">
           <h1>${greeting()}</h1>
-          <p>${state.demo ? 'Демо-дом. ' : ''}${active ? `Сейчас работает ${active} ${plural(active, ['устройство', 'устройства', 'устройств'])}.` : 'Сейчас всё выключено.'} ${temp !== null ? `Дома ${formatNumber(temp)}°C${humidity !== null ? `, влажность ${formatNumber(humidity)}%` : ''}.` : 'Выберите комнату или запустите сценарий.'}</p>
+          <p>${active ? `Сейчас работает ${active} ${plural(active, ['устройство', 'устройства', 'устройств'])}.` : 'Сейчас всё выключено.'} ${temp !== null ? `Дома ${formatNumber(temp)}°C${humidity !== null ? `, влажность ${formatNumber(humidity)}%` : ''}.` : 'Выберите комнату или запустите сценарий.'}</p>
           <div class="hero__actions">
             <button class="button button--primary" type="button" data-action="go-view" data-id="scenarios">${icon('sparkles')}Сценарии</button>
             <button class="button button--glass" type="button" data-action="go-view" data-id="devices">${icon('grid')}Все устройства</button>
@@ -726,15 +727,14 @@ function renderSettings() {
           <aside>
             <section class="settings-card glass">
               <h2>Аккаунт Яндекса</h2>
-              <p>${state.demo ? 'Сейчас открыт демо-дом. Войдите через OAuth, чтобы управлять своими устройствами.' : state.signedIn ? 'Вход выполнен через официальный OAuth Яндекса. Код вручную не вводился и не хранится.' : 'Вход выполняется на официальной странице Яндекса через OAuth.'}</p>
-              ${state.signedIn && !state.demo
+              <p>${state.signedIn ? 'Вход выполнен через официальный OAuth Яндекса. Код вручную не вводился и не хранится.' : 'Вход выполняется на официальной странице Яндекса через OAuth.'}</p>
+              ${state.signedIn
                 ? `<button class="button button--glass" style="width:100%" type="button" data-action="logout">${icon('x')}Выйти из аккаунта</button>`
                 : `<button class="button button--primary" style="width:100%" type="button" data-action="login">${icon('shield')}Войти через Яндекс OAuth</button>`}
-              ${state.demo ? `<button class="button button--glass" style="width:100%;margin-top:10px" type="button" data-action="exit-demo">Закрыть демо</button>` : ''}
             </section>
             <section class="settings-card glass">
               <h2>Обновления приложения</h2>
-              <p>${state.update ? `Доступна версия ${escapeHtml(state.update.version)}. Приложение скачает её с GitHub и обновится само.` : `Версия ${escapeHtml(state.bootstrap?.version || '1.1.0')}. Новые версии выходят на GitHub, приложение проверяет их при запуске.`}</p>
+              <p>${state.update ? `Доступна версия ${escapeHtml(state.update.version)}. Приложение скачает её с GitHub и обновится само.` : `Версия ${escapeHtml(state.bootstrap?.version || '1.1.1')}. Новые версии выходят на GitHub, приложение проверяет их при запуске.`}</p>
               ${state.update
                 ? `<button class="button button--primary" style="width:100%" type="button" data-action="install-update">${icon('download')}Обновить до ${escapeHtml(state.update.version)}</button>`
                 : `<button class="button button--glass" style="width:100%" type="button" data-action="check-update">${icon('refresh')}Проверить обновления</button>`}
@@ -744,7 +744,7 @@ function renderSettings() {
               <h2>Что умеет API</h2>
               <p>Управление устройствами, группами и запуск сценариев работают через официальный API умного дома Яндекса.</p>
               <p>Добавление устройств, редактирование комнат и сценариев, а также сброс к заводским настройкам Яндекс оставляет мобильному приложению «Дом с Алисой». Здесь нет фейковых кнопок для этих действий.</p>
-              <p style="margin-bottom:0">Версия ${escapeHtml(state.bootstrap?.version || '1.1.0')} · открытый код на GitHub · неофициальный клиент для ПК</p>
+              <p style="margin-bottom:0">Версия ${escapeHtml(state.bootstrap?.version || '1.1.1')} · открытый код на GitHub · неофициальный клиент для ПК</p>
             </section>
           </aside>
         </div>
@@ -762,7 +762,7 @@ function renderSettings() {
 
 function render() {
   updateShell();
-  if (!state.signedIn && !state.demo) { renderLogin(); return; }
+  if (!state.signedIn) { renderLogin(); return; }
   if (!state.home) { renderLoading(); return; }
   if (state.query && state.view !== 'settings') renderSearch();
   else if (state.view === 'devices') renderDevices();
@@ -890,20 +890,18 @@ function isSpeaker(entity) {
 }
 function stationLinkControl(entity) {
   if (!isSpeaker(entity)) return '';
-  const others = devices().filter((device) => device.id !== entity.id && isSpeaker(device));
-  const options = others.map((device) => `<option value="${escapeHtml(device.id)}">${escapeHtml(device.name)}</option>`).join('');
+  const linked = scenarios().filter((scenario) => /звон|радионян|позвон|связь|нян/i.test(scenario.name || ''));
   return `<section class="control-block">
     <div class="control-block__head"><strong>Связь</strong><span>${icon('phone')} звонки и радионяня</span></div>
-    <label class="custom-color" style="margin-top:0"><input type="text" maxlength="100" placeholder="Текст, который скажет станция" data-say-text style="flex:1;width:auto;height:44px;padding:0 14px;border-radius:14px;color:var(--text)"></label>
-    <button class="button button--glass" style="width:100%;margin-top:10px" type="button" data-action="station-say" data-id="${escapeHtml(entity.id)}">${icon('mic')}Озвучить на станции</button>
-    ${others.length ? `
-    <label class="custom-color"><span>Вторая станция</span><select data-link-target style="flex:1;height:44px;padding:0 12px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:var(--text)">${options}</select></label>
-    <div class="detail-actions">
-      <button class="button button--primary" type="button" data-action="station-call" data-id="${escapeHtml(entity.id)}">${icon('phone')}Позвонить</button>
-      <button class="button button--glass" type="button" data-action="station-baby" data-id="${escapeHtml(entity.id)}">${icon('baby')}Радионяня</button>
-    </div>
-    <p style="margin:12px 0 0;color:var(--muted);font-size:12px;line-height:1.5">«Позвонить» — эта станция звонит на выбранную. «Радионяня» — звук с этой станции пойдёт на выбранную; сначала разрешите радионяню и звонки для станций в приложении «Дом с Алисой».</p>`
-    : `<p style="margin:12px 0 0;color:var(--muted);font-size:12px;line-height:1.5">Для звонка и радионяни нужна вторая станция в доме: Яндекс не даёт сторонним приложениям звонить с компьютера на колонку, связь работает станция ↔ станция и через приложение «Дом с Алисой» на телефоне.</p>`}
+    ${linked.length ? `<div class="detail-actions">${linked.map((scenario) => `
+      <button class="button button--primary" type="button" data-action="run-scenario" data-id="${escapeHtml(scenario.id)}">${icon(/нян/i.test(scenario.name) ? 'baby' : 'phone')}${escapeHtml(scenario.name)}</button>`).join('')}
+    </div>` : ''}
+    <p style="margin:${linked.length ? '12px' : '0'} 0 0;color:var(--muted);font-size:12px;line-height:1.55">
+      Яндекс не даёт сторонним приложениям звонить на станцию или включать радионяню напрямую — проверено, API отклоняет такие команды.
+      Рабочий способ: в приложении «Дом с Алисой» на телефоне разрешите звонки и радионяню для станций, затем создайте сценарий
+      с голосовой командой, например «позвони на Станцию Мини» или «включи радионяню на Станции Мини», и назовите его со словом
+      «звонок» или «радионяня». Он появится здесь кнопкой и будет запускаться в одно нажатие, как и во вкладке «Сценарии».
+    </p>
   </section>`;
 }
 function propertiesControl(entity) {
@@ -956,7 +954,7 @@ function renderDetail() {
       <button class="button button--glass" type="button" data-action="refresh-entity" data-kind="${kind}" data-id="${escapeHtml(entity.id)}">${icon('refresh')}Обновить</button>
       <button class="button button--glass" type="button" data-action="toggle-favorite" data-kind="${kind}" data-id="${escapeHtml(entity.id)}">${icon('star')}${isFavorite(kind, entity.id) ? 'В избранном' : 'В избранное'}</button>
     </div>
-    ${kind === 'device' && !state.demo ? `<section class="danger-zone"><strong>Удалить из умного дома</strong><p>Устройство исчезнет из аккаунта Яндекса. Чтобы вернуть его, придётся подключать заново в мобильном приложении.</p><button class="button button--danger" type="button" data-action="delete-device" data-id="${escapeHtml(entity.id)}">${icon('trash')}Удалить устройство</button></section>` : ''}
+    ${kind === 'device' ? `<section class="danger-zone"><strong>Удалить из умного дома</strong><p>Устройство исчезнет из аккаунта Яндекса. Чтобы вернуть его, придётся подключать заново в мобильном приложении.</p><button class="button button--danger" type="button" data-action="delete-device" data-id="${escapeHtml(entity.id)}">${icon('trash')}Удалить устройство</button></section>` : ''}
   `;
 }
 function openDetail(kind, id) {
@@ -1025,8 +1023,7 @@ async function performAction(kind, id, action, successMessage) {
   if (state.detail) renderDetail();
   try {
     let result = { ok: true };
-    if (state.demo) await new Promise((resolve) => setTimeout(resolve, 180));
-    else if (kind === 'group') result = await api.groupAction(id, action);
+    if (kind === 'group') result = await api.groupAction(id, action);
     else result = await api.deviceAction(id, action);
     if (successMessage) toast(successMessage);
     return result;
@@ -1051,10 +1048,9 @@ async function runScenario(id) {
   state.runningScenarios.add(id);
   render();
   try {
-    if (state.demo) await new Promise((resolve) => setTimeout(resolve, 650));
-    else await api.runScenario(id);
+    await api.runScenario(id);
     toast(`Сценарий «${scenario.name}» запущен`);
-    setTimeout(() => loadHome({ quiet: true }), state.demo ? 300 : 1600);
+    setTimeout(() => loadHome({ quiet: true }), 1600);
   } catch (error) {
     toast(error?.message || 'Не удалось запустить сценарий.', 'error');
   } finally {
@@ -1064,12 +1060,6 @@ async function runScenario(id) {
 }
 
 async function loadHome({ quiet = false } = {}) {
-  if (state.demo) {
-    if (!state.home) state.home = normalizeHome(window.YANDEX_HOME_DEMO_DATA);
-    state.lastUpdated = new Date();
-    render();
-    return;
-  }
   if (!state.signedIn || state.loading) return;
   state.loading = true;
   updateShell();
@@ -1100,49 +1090,40 @@ async function loadHome({ quiet = false } = {}) {
   }
 }
 
+function checkUpdatesOnStart() {
+  api.onUpdateProgress?.((progress) => {
+    const el = $('#updateProgress');
+    if (el) el.textContent = progress.total ? `Скачано ${progress.percent}%` : 'Скачиваю обновление…';
+  });
+  setTimeout(async () => {
+    try {
+      const result = await api.checkUpdate();
+      state.update = result.update;
+      state.updateChecked = true;
+      if (result.update) {
+        toast(`Доступна версия ${result.update.version} — обновиться можно в настройках`);
+        if (state.view === 'settings') render();
+      }
+    } catch {}
+  }, 2500);
+}
 async function login() {
   const buttons = $$('#loginButton, [data-action="login"]');
   buttons.forEach((button) => { button.disabled = true; button.innerHTML = `${icon('refresh')}Открываю Яндекс…`; });
   try {
     await api.login();
     state.signedIn = true;
-    state.demo = false;
     state.home = null;
     state.view = 'home';
     toast('Вы вошли через Яндекс OAuth');
     render();
     await loadHome();
     startPolling();
-    api.onUpdateProgress?.((progress) => {
-      const el = $('#updateProgress');
-      if (el) el.textContent = progress.total ? `Скачано ${progress.percent}%` : 'Скачиваю обновление…';
-    });
-    setTimeout(async () => {
-      try {
-        const result = await api.checkUpdate();
-        state.update = result.update;
-        state.updateChecked = true;
-        if (result.update) {
-          toast(`Доступна версия ${result.update.version} — обновиться можно в настройках`);
-          if (state.view === 'settings') render();
-        }
-      } catch {}
-    }, 2500);
+    checkUpdatesOnStart();
   } catch (error) {
     toast(error?.message || 'Вход через Яндекс не завершён.', 'error');
     render();
   }
-}
-function enterDemo() {
-  state.demo = true;
-  state.signedIn = false;
-  state.home = normalizeHome(window.YANDEX_HOME_DEMO_DATA);
-  state.view = 'home';
-  state.roomId = 'all';
-  state.category = 'all';
-  state.lastUpdated = new Date();
-  render();
-  toast('Открыт демо-дом. Все кнопки работают локально.');
 }
 async function logout() {
   const ok = await confirmModal({
@@ -1153,7 +1134,6 @@ async function logout() {
   if (!ok) return;
   try { await api.logout(); } catch {}
   state.signedIn = false;
-  state.demo = false;
   state.home = null;
   closeDetail();
   render();
@@ -1163,14 +1143,13 @@ async function logout() {
 function startPolling() {
   clearInterval(state.pollTimer);
   state.pollTimer = setInterval(() => {
-    if (!state.settings.autoRefresh || state.demo || !state.signedIn || document.hidden || state.loading) return;
+    if (!state.settings.autoRefresh || !state.signedIn || document.hidden || state.loading) return;
     if (state.detail && detailSheet.contains(document.activeElement)) return;
     loadHome({ quiet: true });
   }, 30000);
 }
 
 async function refreshEntity(kind, id) {
-  if (state.demo) { toast('В демо-режиме состояние уже актуально'); return; }
   try {
     const payload = kind === 'group' ? await api.loadGroup(id) : await api.loadDevice(id);
     const fresh = payload?.device || payload?.group || payload;
@@ -1218,26 +1197,7 @@ async function handleAction(button, event) {
   const action = button.dataset.action;
   const kind = button.dataset.kind || 'device';
   const id = button.dataset.id;
-  if (action === 'station-say' || action === 'station-call' || action === 'station-baby') {
-    const entity = entityByRef('device', id);
-    const root = button.closest('.control-block');
-    try {
-      if (action === 'station-say') {
-        const text = root?.querySelector('[data-say-text]')?.value?.trim();
-        if (!text) { toast('Напишите текст для станции'); return; }
-        await performAction('device', id, { type: 'devices.capabilities.quasar', instance: 'tts', value: { text: text.slice(0, 100) } }, 'Станция озвучивает текст');
-      } else {
-        const targetId = root?.querySelector('[data-link-target]')?.value;
-        const target = deviceById(targetId);
-        if (!target) { toast('Выберите вторую станцию'); return; }
-        if (action === 'station-call') {
-          await performAction('device', id, { type: 'devices.capabilities.quasar.server_action', instance: 'text_action', value: `позвони на ${target.name}`.slice(0, 100) }, `Звоню на «${target.name}»`);
-        } else {
-          await performAction('device', target.id, { type: 'devices.capabilities.quasar.server_action', instance: 'text_action', value: `включи радионяню на ${entity.name}`.slice(0, 100) }, `Радионяня: звук с «${entity.name}» на «${target.name}»`);
-        }
-      }
-    } catch {}
-  } else if (action === 'check-update') {
+  if (action === 'check-update') {
     button.disabled = true;
     try {
       const result = await api.checkUpdate();
@@ -1361,10 +1321,6 @@ async function handleAction(button, event) {
     await login();
   } else if (action === 'logout') {
     await logout();
-  } else if (action === 'exit-demo') {
-    state.demo = false;
-    state.home = null;
-    render();
   }
 }
 
@@ -1477,12 +1433,10 @@ async function init() {
     state.view = state.settings.view || 'home';
     state.roomId = state.settings.roomId || 'all';
     applySettings();
-    if (state.bootstrap.demo) enterDemo();
-    else {
-      render();
-      if (state.signedIn) await loadHome();
-    }
+    render();
+    if (state.signedIn) await loadHome();
     startPolling();
+    checkUpdatesOnStart();
   } catch (error) {
     state.settings = { theme: 'dark', glass: 78, background: 'aurora', favorites: [] };
     applySettings();

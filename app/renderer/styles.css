@@ -229,8 +229,6 @@ body[data-theme="light"] .glass::before { opacity: .5; }
 .connection-pill i { width: 7px; height: 7px; border-radius: 50%; background: #8b8b98; box-shadow: 0 0 0 4px rgba(139,139,152,.14); }
 .connection-pill.is-online { color: #8ff0bd; }
 .connection-pill.is-online i { background: var(--green); box-shadow: 0 0 0 4px rgba(53,208,127,.15), 0 0 14px rgba(53,208,127,.8); }
-.connection-pill.is-demo { color: #ffd28a; }
-.connection-pill.is-demo i { background: var(--amber); box-shadow: 0 0 0 4px rgba(255,179,64,.15); }
 .search {
   display: flex; align-items: center; gap: 10px;
   width: min(430px, 34vw); height: 46px; margin-left: auto; padding: 0 12px 0 15px;
@@ -552,7 +550,6 @@ body[data-compact="true"] .device-card { min-height: 132px; padding: 14px; borde
 .login-panel h2 { margin: 0; font-size: 34px; letter-spacing: -.045em; }
 .login-panel p { margin: 12px 0 26px; color: var(--muted); line-height: 1.58; }
 .login-panel .button { width: 100%; min-height: 58px; font-size: 16px; }
-.login-panel__demo { margin-top: 12px; }
 .login-note { display: flex; gap: 10px; margin-top: 22px; padding: 14px; border-radius: 18px; background: rgba(255,255,255,.06); color: var(--muted); font-size: 12px; line-height: 1.48; }
 .login-note svg { width: 19px; height: 19px; flex: 0 0 auto; color: #8ff0bd; }
 

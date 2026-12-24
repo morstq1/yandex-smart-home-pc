@@ -115,11 +115,4 @@ test('auto-update compares versions and picks installer asset', () => {
   assert.equal(update.size, 123);
   assert.equal(updateFromRelease({ tag_name: 'v1.2.0', assets: [] }, '1.1.0'), null);
 });
-test('station call and baby-monitor commands are validated', () => {
-  const call = deviceActionBody('station-1', { type: 'devices.capabilities.quasar.server_action', instance: 'text_action', value: 'позвони на Станцию Мини' });
-  assert.equal(call.devices[0].actions[0].state.value, 'позвони на Станцию Мини');
-  const say = deviceActionBody('station-1', { type: 'devices.capabilities.quasar', instance: 'tts', value: { text: 'Привет' } });
-  assert.equal(say.devices[0].actions[0].state.value.text, 'Привет');
-  assert.throws(() => deviceActionBody('station-1', { type: 'devices.capabilities.quasar', instance: 'tts', value: { text: 'x'.repeat(101) } }));
-});
 console.log(`${passed} tests passed`);

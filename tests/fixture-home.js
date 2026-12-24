@@ -1,4 +1,4 @@
-window.YANDEX_HOME_DEMO_DATA = {
+window.YANDEX_HOME_FIXTURE = {
   status: 'ok',
   households: [{ id: 'home-1', name: 'Мой дом' }],
   rooms: [
