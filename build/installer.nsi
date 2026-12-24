@@ -6,7 +6,7 @@ SetCompressorDictSize 64
 !include "FileFunc.nsh"
 
 !define APP_NAME "Дом с Алисой для ПК"
-!define APP_VERSION "1.2.0"
+!define APP_VERSION "1.2.1"
 !define PUBLISHER "morstq"
 !ifndef SRC_DIR
   !define SRC_DIR "${__FILEDIR__}\YandexHomePC-win32-x64"
@@ -28,7 +28,7 @@ RequestExecutionLevel user
 ShowInstDetails show
 ShowUninstDetails show
 
-VIProductVersion "1.2.0.0"
+VIProductVersion "1.2.1.0"
 VIAddVersionKey /LANG=1049 "ProductName" "${APP_NAME}"
 VIAddVersionKey /LANG=1049 "FileDescription" "Установщик умного дома Яндекса для ПК"
 VIAddVersionKey /LANG=1049 "CompanyName" "${PUBLISHER}"

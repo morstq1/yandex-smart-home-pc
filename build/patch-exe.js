@@ -35,8 +35,8 @@ const path = require('node:path');
         OriginalFilename: 'YandexHomePC.exe',
         CompanyName: 'morstq',
         LegalCopyright: 'Copyright © morstq',
-        FileVersion: '1.2.0',
-        ProductVersion: '1.2.0',
+        FileVersion: '1.2.1',
+        ProductVersion: '1.2.1',
       });
     }
     info.outputToResourceEntries(res.entries);

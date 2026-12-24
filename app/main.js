@@ -22,6 +22,7 @@ const APP_NAME = 'Дом с Алисой для ПК';
 let mainWindow = null;
 let authWindow = null;
 let assistantWindow = null;
+let aliceCallWindow = null;
 let tray = null;
 let isQuitting = false;
 let oauthToken = '';
@@ -244,6 +245,7 @@ function createTray() {
     tray.setToolTip(APP_NAME);
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Алиса (Ctrl+Alt+A)', click: toggleAssistant },
+      { label: 'Позвонить Алисе', click: openAliceCall },
       { label: 'Открыть умный дом', click: showMainWindow },
       { label: 'Обновить устройства', click: () => { showMainWindow(); mainWindow?.webContents.send('home:refresh-request'); } },
       { type: 'separator' },
@@ -522,6 +524,32 @@ function toggleAssistant() {
   assistantWindow.webContents.session.setPermissionRequestHandler((_c, permission, callback) => callback(permission === 'media'));
 }
 
+
+function openAliceCall() {
+  if (aliceCallWindow && !aliceCallWindow.isDestroyed()) {
+    aliceCallWindow.show(); aliceCallWindow.focus(); return;
+  }
+  aliceCallWindow = new BrowserWindow({
+    width: 520, height: 820, minWidth: 420, minHeight: 620,
+    show: false, frame: true, backgroundColor: '#101014',
+    icon: iconPath(), title: 'Алиса — звонок', autoHideMenuBar: true,
+    webPreferences: {
+      partition: 'persist:yandex-oauth',
+      contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
+    },
+  });
+  const callSession = session.fromPartition('persist:yandex-oauth');
+  callSession.setPermissionRequestHandler((_c, permission, callback) => callback(permission === 'media'));
+  callSession.setPermissionCheckHandler((_c, permission) => permission === 'media');
+  aliceCallWindow.loadURL('https://alice.yandex.ru/');
+  aliceCallWindow.once('ready-to-show', () => { aliceCallWindow?.show(); aliceCallWindow?.focus(); });
+  aliceCallWindow.on('closed', () => { aliceCallWindow = null; });
+  aliceCallWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+}
+
 async function assistantHome() {
   const raw = await yandexRequest('/user/info');
   return {
@@ -729,6 +757,7 @@ function registerIpc() {
   ipcMain.handle('window:close', () => mainWindow?.close());
   ipcMain.handle('window:quit', () => { isQuitting = true; app.quit(); });
   ipcMain.handle('assistant:open', () => { toggleAssistant(); return { ok: true }; });
+  ipcMain.handle('assistant:call', () => { openAliceCall(); return { ok: true }; });
   ipcMain.handle('assistant:hide', () => { assistantWindow?.hide(); return { ok: true }; });
   ipcMain.handle('assistant:ask', (_event, text) => assistantAsk(text));
   ipcMain.handle('assistant:transcribe', (_event, base64, mime) => assistantTranscribe(base64, mime));

@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('yandexHome', {
   onRefreshRequest: (callback) => ipcRenderer.on('home:refresh-request', callback),
   onWindowState: (callback) => ipcRenderer.on('window:state', (_event, state) => callback(state)),
   openAssistant: () => ipcRenderer.invoke('assistant:open'),
+  aliceCall: () => ipcRenderer.invoke('assistant:call'),
   assistantHide: () => ipcRenderer.invoke('assistant:hide'),
   assistantAsk: (text) => ipcRenderer.invoke('assistant:ask', text),
   assistantTranscribe: (base64, mime) => ipcRenderer.invoke('assistant:transcribe', base64, mime),

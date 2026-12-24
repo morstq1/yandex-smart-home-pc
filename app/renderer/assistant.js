@@ -65,6 +65,7 @@ document.querySelector('#chips').addEventListener('click', (event) => {
   if (button) ask(button.textContent);
 });
 document.querySelector('#closeBtn').addEventListener('click', () => api.assistantHide());
+document.querySelector('#callBtn').addEventListener('click', () => api.aliceCall());
 
 const memoryPanel = document.querySelector('#memoryPanel');
 async function refreshMemory() {
@@ -132,6 +133,107 @@ async function toggleRecording() {
   }
 }
 micBtn.addEventListener('click', toggleRecording);
+
+// Hands-free conversation: listen -> silence -> transcribe -> answer aloud -> listen again.
+let talking = false;
+let talkStream = null;
+const talkBtn = document.querySelector('#talkBtn');
+
+function speakAndWait(text) {
+  return new Promise((resolve) => {
+    try {
+      if (!('speechSynthesis' in window)) return resolve();
+      speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'ru-RU';
+      utterance.rate = 1.02;
+      const voice = speechSynthesis.getVoices().find((v) => /^ru/i.test(v.lang));
+      if (voice) utterance.voice = voice;
+      utterance.onend = resolve;
+      utterance.onerror = resolve;
+      speechSynthesis.speak(utterance);
+      setTimeout(resolve, Math.min(30000, 2500 + text.length * 90));
+    } catch { resolve(); }
+  });
+}
+
+async function talkOnce() {
+  const stream = talkStream;
+  const chunksLocal = [];
+  const rec = new MediaRecorder(stream);
+  const audioCtx = new AudioContext();
+  const analyser = audioCtx.createAnalyser();
+  audioCtx.createMediaStreamSource(stream).connect(analyser);
+  const data = new Uint8Array(analyser.fftSize);
+  let heardVoice = false;
+  let silentMs = 0;
+  const started = Date.now();
+  const done = new Promise((resolve) => { rec.onstop = resolve; });
+  rec.ondataavailable = (event) => { if (event.data.size) chunksLocal.push(event.data); };
+  rec.start();
+  orb.classList.add('is-listening');
+  statusEl.textContent = 'Разговор: слушаю…';
+  while (talking && Date.now() - started < 30000) {
+    analyser.getByteTimeDomainData(data);
+    let sum = 0;
+    for (const v of data) sum += Math.abs(v - 128);
+    const level = sum / data.length;
+    if (level > 4) { heardVoice = true; silentMs = 0; }
+    else if (heardVoice) {
+      silentMs += 120;
+      if (silentMs >= 1100) break;
+    }
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  if (rec.state === 'recording') rec.stop();
+  await done;
+  audioCtx.close().catch(() => {});
+  orb.classList.remove('is-listening');
+  if (!talking || !heardVoice) return;
+  const blob = new Blob(chunksLocal, { type: rec.mimeType || 'audio/webm' });
+  if (blob.size < 1200) return;
+  statusEl.textContent = 'Разговор: думаю…';
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const text = await api.assistantTranscribe(btoa(binary), blob.type);
+  if (!text || !talking) return;
+  addMessage(text, 'user');
+  const result = await api.assistantAsk(text);
+  addMessage(result.reply, 'alice');
+  await speakAndWait(result.reply);
+}
+
+async function toggleTalk() {
+  if (talking) {
+    talking = false;
+    talkBtn.classList.remove('is-recording');
+    talkStream?.getTracks().forEach((t) => t.stop());
+    talkStream = null;
+    speechSynthesis?.cancel();
+    statusEl.textContent = 'Слушаю команды дому · Ctrl+Alt+A';
+    addMessage('Разговор закончили. Я рядом по Ctrl+Alt+A.', 'alice');
+    return;
+  }
+  try {
+    talkStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    addMessage('Не удалось включить микрофон. Разрешите доступ к микрофону для приложения в Windows.', 'alice');
+    return;
+  }
+  talking = true;
+  talkBtn.classList.add('is-recording');
+  addMessage('Разговариваем. Просто говорите — я отвечу голосом. Нажмите кнопку разговора ещё раз, чтобы закончить.', 'alice');
+  try {
+    while (talking) await talkOnce();
+  } catch (error) {
+    const message = String(error?.message || 'Разговор прервался.').replace(/^Error invoking remote method '[^']+':\s*(Error:\s*)?/, '');
+    addMessage(message, 'alice');
+    if (talking) toggleTalk();
+  }
+}
+talkBtn.addEventListener('click', toggleTalk);
 
 addMessage('Привет! Я ваша Алиса в этом приложении. Могу включать свет и устройства, запускать сценарии, запоминать важное и отвечать голосом. Скажите, например: «включи свет в кухне» или «запомни, что я люблю тёплый свет».', 'alice');
 input.focus();

@@ -92,7 +92,7 @@ const api = window.yandexHome || {
   async bootstrap() {
     let settings = {};
     try { settings = JSON.parse(localStorage.getItem('yandex-home-settings') || '{}'); } catch {}
-    return { appName: 'Дом с Алисой для ПК', version: '1.2.0', platform: 'browser', signedIn: false, settings };
+    return { appName: 'Дом с Алисой для ПК', version: '1.2.1', platform: 'browser', signedIn: false, settings };
   },
   async saveSettings(patch) {
     let settings = {};
@@ -109,7 +109,7 @@ const api = window.yandexHome || {
   async runScenario() { return { ok: true }; },
   async deleteDevice() { return { ok: true }; },
   async openExternal(url) { window.open(url, '_blank', 'noopener'); return { ok: true }; },
-  async checkUpdate() { return { current: '1.2.0', update: null }; },
+  async checkUpdate() { return { current: '1.2.1', update: null }; },
   async installUpdate() { throw new Error('Обновление работает в установленном приложении.'); },
   onUpdateProgress() {},
   async minimize() {}, async toggleMaximize() { return false; }, async close() {}, async quit() {},
@@ -751,7 +751,7 @@ function renderSettings() {
             </section>
             <section class="settings-card glass">
               <h2>Обновления приложения</h2>
-              <p>${state.update ? `Доступна версия ${escapeHtml(state.update.version)}. Приложение скачает её с GitHub и обновится само.` : `Версия ${escapeHtml(state.bootstrap?.version || '1.2.0')}. Новые версии выходят на GitHub, приложение проверяет их при запуске.`}</p>
+              <p>${state.update ? `Доступна версия ${escapeHtml(state.update.version)}. Приложение скачает её с GitHub и обновится само.` : `Версия ${escapeHtml(state.bootstrap?.version || '1.2.1')}. Новые версии выходят на GitHub, приложение проверяет их при запуске.`}</p>
               ${state.update
                 ? `<button class="button button--primary" style="width:100%" type="button" data-action="install-update">${icon('download')}Обновить до ${escapeHtml(state.update.version)}</button>`
                 : `<button class="button button--glass" style="width:100%" type="button" data-action="check-update">${icon('refresh')}Проверить обновления</button>`}
@@ -761,7 +761,7 @@ function renderSettings() {
               <h2>Что умеет API</h2>
               <p>Управление устройствами, группами и запуск сценариев работают через официальный API умного дома Яндекса.</p>
               <p>Добавление устройств, редактирование комнат и сценариев, а также сброс к заводским настройкам Яндекс оставляет мобильному приложению «Дом с Алисой». Здесь нет фейковых кнопок для этих действий.</p>
-              <p style="margin-bottom:0">Версия ${escapeHtml(state.bootstrap?.version || '1.2.0')} · открытый код на GitHub · неофициальный клиент для ПК</p>
+              <p style="margin-bottom:0">Версия ${escapeHtml(state.bootstrap?.version || '1.2.1')} · открытый код на GitHub · неофициальный клиент для ПК</p>
             </section>
           </aside>
         </div>
