@@ -1,0 +1,5 @@
+build/YandexHomePC-win32-x64/
+node_modules/
+*.zip
+*.exe
+.DS_Store

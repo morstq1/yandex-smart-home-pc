@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; font-src 'self' data:">
+  <title>Дом с Алисой для ПК</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="liquid-refraction" x="-20%" y="-20%" width="140%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="7" result="noise"/>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <linearGradient id="alice-gradient" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ff5c39"/>
+        <stop offset=".38" stop-color="#b45cff"/>
+        <stop offset=".72" stop-color="#4f7cff"/>
+        <stop offset="1" stop-color="#28d7c5"/>
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient__room"></div>
+    <div class="ambient__orb ambient__orb--violet"></div>
+    <div class="ambient__orb ambient__orb--amber"></div>
+    <div class="ambient__orb ambient__orb--cyan"></div>
+    <div class="ambient__grain"></div>
+  </div>
+
+  <div id="app" class="app-shell">
+    <aside class="sidebar glass glass--deep">
+      <div class="brand drag-region">
+        <div class="brand__mark" aria-hidden="true"><img src="../assets/icon.png" alt=""></div>
+        <div class="brand__text">
+          <strong>Мой дом</strong>
+          <span>Умный дом Яндекса</span>
+        </div>
+      </div>
+
+      <nav class="side-nav" aria-label="Основная навигация">
+        <button class="side-nav__item is-active" data-view="home" type="button"><span data-icon="home"></span><span>Главная</span></button>
+        <button class="side-nav__item" data-view="devices" type="button"><span data-icon="grid"></span><span>Устройства</span><span class="side-nav__count" id="navDeviceCount"></span></button>
+        <button class="side-nav__item" data-view="scenarios" type="button"><span data-icon="sparkles"></span><span>Сценарии</span><span class="side-nav__count" id="navScenarioCount"></span></button>
+        <button class="side-nav__item" data-view="rooms" type="button"><span data-icon="rooms"></span><span>Комнаты</span><span class="side-nav__count" id="navRoomCount"></span></button>
+      </nav>
+
+      <div class="sidebar__spacer"></div>
+
+      <div class="alice-card glass glass--soft">
+        <div class="alice-card__orb" aria-hidden="true"><span></span></div>
+        <div>
+          <strong>Алиса рядом</strong>
+          <p>Управляйте домом с компьютера, а голосом — через колонку.</p>
+        </div>
+      </div>
+
+      <button class="side-nav__item side-nav__item--settings" data-view="settings" type="button"><span data-icon="settings"></span><span>Настройки</span></button>
+      <div class="account-chip" id="accountChip"></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar drag-region">
+        <div class="topbar__title">
+          <button class="household-button no-drag" id="householdButton" type="button">
+            <span id="householdName">Мой дом</span>
+            <span data-icon="chevron"></span>
+          </button>
+          <span class="connection-pill" id="connectionPill"><i></i><span>Не подключено</span></span>
+        </div>
+
+        <label class="search glass glass--soft no-drag">
+          <span data-icon="search"></span>
+          <input id="searchInput" type="search" placeholder="Поиск устройств и сценариев" autocomplete="off">
+          <kbd>Ctrl K</kbd>
+        </label>
+
+        <div class="topbar__actions no-drag">
+          <button class="icon-button glass glass--soft" id="refreshButton" type="button" title="Обновить устройства" aria-label="Обновить устройства"><span data-icon="refresh"></span></button>
+          <button class="icon-button glass glass--soft" id="themeButton" type="button" title="Сменить тему" aria-label="Сменить тему"><span data-icon="moon"></span></button>
+          <button class="icon-button glass glass--soft" id="addButton" type="button" title="Как добавить устройство" aria-label="Как добавить устройство"><span data-icon="plus"></span></button>
+          <div class="window-controls" aria-label="Управление окном">
+            <button id="minimizeButton" type="button" aria-label="Свернуть"><span data-icon="minus"></span></button>
+            <button id="maximizeButton" type="button" aria-label="Развернуть"><span data-icon="square"></span></button>
+            <button class="window-controls__close" id="closeButton" type="button" aria-label="Закрыть"><span data-icon="x"></span></button>
+          </div>
+        </div>
+      </header>
+
+      <section class="content" id="content" tabindex="-1"></section>
+    </main>
+  </div>
+
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+  <aside class="detail-sheet glass glass--deep" id="detailSheet" aria-hidden="true" aria-label="Управление устройством"></aside>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <section class="modal glass glass--deep" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button class="modal__close icon-button" id="modalClose" type="button" aria-label="Закрыть"><span data-icon="x"></span></button>
+      <div id="modalContent"></div>
+    </section>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="demo-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
