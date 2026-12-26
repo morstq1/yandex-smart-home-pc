@@ -65,7 +65,6 @@ document.querySelector('#chips').addEventListener('click', (event) => {
   if (button) ask(button.textContent);
 });
 document.querySelector('#closeBtn').addEventListener('click', () => api.assistantHide());
-document.querySelector('#callBtn').addEventListener('click', () => api.aliceCall());
 
 const memoryPanel = document.querySelector('#memoryPanel');
 async function refreshMemory() {
@@ -234,6 +233,9 @@ async function toggleTalk() {
   }
 }
 talkBtn.addEventListener('click', toggleTalk);
+// Phone button: voice conversation right in this chat, no external site.
+document.querySelector('#callBtn').addEventListener('click', toggleTalk);
+api.onAssistantStartTalk?.(() => { if (!talking) toggleTalk(); });
 
 addMessage('Привет! Я ваша Алиса в этом приложении. Могу включать свет и устройства, запускать сценарии, запоминать важное и отвечать голосом. Скажите, например: «включи свет в кухне» или «запомни, что я люблю тёплый свет».', 'alice');
 input.focus();

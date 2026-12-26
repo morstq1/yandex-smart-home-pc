@@ -82,10 +82,12 @@ test('unsupported action is rejected before network', () => {
   );
 });
 
-test('per-device action error is surfaced', () => {
-  assert.equal(actionResultError({
-    devices: [{ capabilities: [{ state: { action_result: { status: 'ERROR', error_message: 'Device is offline' } } }] }],
-  }), 'Device is offline');
+test('per-device action error is surfaced in Russian, raw vendor text hidden', () => {
+  const message = actionResultError({
+    devices: [{ capabilities: [{ state: { action_result: { status: 'ERROR', error_code: 'DEVICE_UNREACHABLE', error_message: 'cannot make Tuya request: device offline, tid: abc123' } } }] }],
+  });
+  assert.match(message, /не в сети/);
+  assert.doesNotMatch(message, /Tuya|tid|offline/);
   assert.equal(actionResultError({ devices: [{ capabilities: [{ state: { action_result: { status: 'DONE' } } }] }] }), null);
 });
 
@@ -135,6 +137,9 @@ test('assistant parses memory, power, range and scenario commands', () => {
   const power = parseCommand('включи свет в кухне', home);
   assert.equal(power.kind, 'power'); assert.equal(power.on, true);
   assert.deepEqual(power.devices.map((d) => d.id), ['d1']);
+  const bareLight = parseCommand('включи свет', home);
+  assert.equal(bareLight.kind, 'power');
+  assert.deepEqual(bareLight.devices.map((d) => d.id).sort(), ['d1', 'd2']);
   const off = parseCommand('выключи всё', home);
   assert.equal(off.devices.length, 2);
   const range = parseCommand('яркость люстры на 80', home);

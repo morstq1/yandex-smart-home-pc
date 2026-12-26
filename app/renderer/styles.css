@@ -752,3 +752,71 @@ body[data-reduce-motion="true"] *, body[data-reduce-motion="true"] *::before, bo
 }
 
 .power-pair { display: inline-flex; gap: 7px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Bento home + Liquid Glass (ui-ux-pro-max / animate / liquid-glass skills) */
+.bento{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:6px}
+.bento__tile{border-radius:28px;padding:20px;text-align:left;color:inherit;font:inherit;cursor:pointer;
+ transition:transform .28s cubic-bezier(.23,1,.32,1),filter .25s;animation:bento-rise .55s cubic-bezier(.23,1,.32,1) both}
+.bento__tile:nth-child(2){animation-delay:.06s}.bento__tile:nth-child(3){animation-delay:.12s}
+.bento__tile:nth-child(4){animation-delay:.18s}.bento__tile:nth-child(5){animation-delay:.24s}
+@keyframes bento-rise{from{opacity:0;transform:translateY(16px) scale(.975)}to{opacity:1;transform:none}}
+button.bento__tile:hover{transform:translateY(-3px);filter:brightness(1.07)}
+button.bento__tile:active{transform:scale(.975);transition-duration:.1s}
+.bento__tile--big{grid-column:span 2;grid-row:span 2;cursor:default;display:flex;flex-direction:column}
+.bento__tile--big h1{font-size:clamp(34px,3.6vw,50px);letter-spacing:-.035em;margin:6px 0 4px}
+.bento__tile--big p{color:var(--muted);font-size:15px}
+.bento__eyebrow{color:var(--faint);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.bento__clock{margin-top:auto;padding-top:18px;font-size:52px;font-weight:760;letter-spacing:-.04em;line-height:1;
+ background:linear-gradient(92deg,#fff,#c4b5fd 60%,#7dd3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.bento__tile--alice{grid-column:span 2;display:flex;flex-direction:column;gap:3px}
+.bento__tile--alice strong{font-size:18px;letter-spacing:-.02em}
+.bento__tile--alice span:last-child{color:var(--muted);font-size:13px}
+.bento__orb{width:46px;height:46px;border-radius:50%;margin-bottom:9px;
+ background:conic-gradient(from 0deg,#ff5f6d,#ffc371,#a66bff,#38bdf8,#ff5f6d);
+ box-shadow:0 0 30px rgba(150,100,255,.55),inset 0 2px 6px rgba(255,255,255,.65);
+ animation:orb-spin 8s linear infinite,alice-breathe 3.2s ease-in-out infinite}
+@keyframes orb-spin{to{filter:hue-rotate(360deg)}}
+.bento__num{display:block;font-size:38px;font-weight:760;letter-spacing:-.035em;line-height:1.05;
+ color:color-mix(in srgb,var(--tone,#fff) 55%,white)}
+.bento__num small{font-size:18px;color:var(--faint);font-weight:650}
+.bento__tile>span:last-child{color:var(--muted);font-size:13px}
+@media(max-width:1100px){.bento{grid-template-columns:repeat(2,1fr)}.bento__tile--big,.bento__tile--alice{grid-column:span 2}}
+
+/* Polish layer: prettier whole interface (design-taste / emil / apple skills) */
+:root{--ease:cubic-bezier(.23,1,.32,1);--spring:cubic-bezier(.34,1.45,.64,1)}
+body{letter-spacing:-.011em}
+.ambient__orb{opacity:.85}
+.side-nav__item{border-radius:15px}
+.side-nav__item.is-active{background:linear-gradient(120deg,rgba(124,92,255,.34),rgba(176,77,255,.16));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 24px rgba(124,92,255,.28);color:#fff}
+.side-nav__item.is-active [data-icon]{color:#c4b5fd;filter:drop-shadow(0 0 8px rgba(166,107,255,.8))}
+.alice-card{border-radius:22px;transition:transform .28s var(--ease),filter .25s}
+.alice-card:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.alice-card:active{transform:scale(.98)}
+.search{border-radius:99px;transition:box-shadow .25s var(--ease)}
+.search:focus-within{outline:none;box-shadow:0 0 0 2px rgba(166,107,255,.85),0 10px 34px rgba(124,92,255,.35)}
+.icon-button{transition:transform .22s var(--ease),filter .2s}
+.icon-button:hover{transform:translateY(-1.5px);filter:brightness(1.12)}
+.icon-button:active{transform:scale(.93)}
+.button--primary{background:linear-gradient(135deg,#7c5cff,#b04dff);
+ box-shadow:0 12px 32px rgba(124,92,255,.45),inset 0 1px 0 rgba(255,255,255,.45)}
+.section__head h2{font-size:23px;font-weight:730}
+.chip{transition:transform .22s var(--ease),background .25s,color .2s,box-shadow .25s}
+.chip.is-active{background:linear-gradient(120deg,rgba(124,92,255,.5),rgba(176,77,255,.32));color:#fff;
+ box-shadow:0 6px 20px rgba(124,92,255,.38),inset 0 1px 0 rgba(255,255,255,.3)}
+.scenario-card{transition:transform .28s var(--ease),filter .25s,box-shadow .3s}
+.scenario-card:hover{transform:translateY(-3px);filter:brightness(1.07);
+ box-shadow:0 16px 40px rgba(0,0,0,.4),0 0 0 1px color-mix(in srgb,var(--tone,#a66bff) 35%,transparent)}
+.scenario-card:active{transform:scale(.975)}
+.device-card{transition:transform .28s var(--ease),filter .25s,box-shadow .3s}
+.device-card:hover{box-shadow:0 18px 44px rgba(0,0,0,.42)}
+.device-card.is-on{box-shadow:0 14px 40px color-mix(in srgb,var(--tone,#ffb340) 26%,transparent)}
+.device-card.is-on .device-icon{box-shadow:0 0 24px color-mix(in srgb,var(--tone,#ffb340) 55%,transparent),inset 0 1px 0 rgba(255,255,255,.35)}
+.switch{transition:background .3s var(--ease),transform .18s var(--spring)}
+.switch::after{transition:transform .42s var(--spring)}
+.room-card{transition:transform .28s var(--ease),filter .25s,box-shadow .3s}
+.room-card:hover{transform:translateY(-3px);filter:brightness(1.07);box-shadow:0 16px 40px rgba(0,0,0,.4)}
+:focus-visible{outline:2px solid rgba(166,107,255,.9);outline-offset:2px}
+.content::-webkit-scrollbar-thumb{background:rgba(166,107,255,.35);border-radius:99px}
+.page-enter{animation:page-enter .38s var(--ease) both}
+@keyframes page-enter{from{opacity:0;transform:translateY(12px) scale(.995)}to{opacity:1;transform:none}}

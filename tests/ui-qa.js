@@ -36,7 +36,7 @@ const { chromium } = require('../../.test-deps/node_modules/playwright-core');
   await page.waitForSelector('.device-card, .scenario-card');
   assert.match(await page.locator('body').innerText(), /Яндекс подключён/);
   assert.doesNotMatch(await page.locator('body').innerText(), /Демо/);
-  assert.equal(await page.locator('.summary-card').count(), 4);
+  assert.equal(await page.locator('.bento__tile').count(), 5);
   await page.screenshot({ path: path.resolve(__dirname, '../screenshots/home-dark.png') });
 
   await page.click('.side-nav__item[data-view="devices"]');

@@ -539,26 +539,6 @@ function firstProperty(instance) {
   }
   return null;
 }
-function summaryCards() {
-  const active = devices().filter((device) => isOn(device) === true).length;
-  const lights = devices().filter((device) => categoryOf(device) === 'light');
-  const lightsOn = lights.filter((device) => isOn(device) === true).length;
-  const temp = firstProperty('temperature');
-  const humidity = firstProperty('humidity');
-  const offline = devices().filter((device) => !isOnline(device)).length;
-  const cards = [
-    { icon: 'bulb', tone: '#ffb340', title: 'Свет', text: lights.length ? `${lightsOn} из ${lights.length} включено` : 'Ламп пока нет', category: 'light' },
-    { icon: 'thermometer', tone: '#38bdf8', title: temp === null ? 'Климат' : `${formatNumber(temp)}°C дома`, text: humidity === null ? 'Датчики климата' : `Влажность ${formatNumber(humidity)}%`, category: 'climate' },
-    { icon: 'zap', tone: '#35d07f', title: `${active} ${plural(active, ['устройство работает', 'устройства работают', 'устройств работают'])}`, text: offline ? `${offline} не в сети` : 'Устройства на связи', category: 'all' },
-    { icon: 'sparkles', tone: '#a66bff', title: 'Сценарии', text: `${scenarios().filter((s) => s.is_active).length} готовы к запуску`, view: 'scenarios' },
-  ];
-  return `<div class="summary-grid">${cards.map((card) => `
-    <button class="summary-card glass" style="--tone:${card.tone}" type="button" data-action="summary" data-category="${card.category || ''}" data-view-target="${card.view || ''}">
-      <span class="summary-card__icon">${icon(card.icon)}</span>
-      <strong>${escapeHtml(card.title)}</strong><span>${escapeHtml(card.text)}</span>
-    </button>`).join('')}</div>`;
-}
-
 function renderLogin() {
   content.innerHTML = `
     <div class="login-layout page-enter">
@@ -602,23 +582,27 @@ function renderHome() {
   const list = filteredDevices();
   content.innerHTML = `
     <div class="page-enter">
-      <section class="hero glass">
-        <div class="hero__copy">
+      <section class="bento">
+        <div class="bento__tile bento__tile--big glass">
+          <span class="bento__eyebrow">${escapeHtml(household().name || 'Мой дом')}</span>
           <h1>${greeting()}</h1>
-          <p>${active ? `Сейчас работает ${active} ${plural(active, ['устройство', 'устройства', 'устройств'])}.` : 'Сейчас всё выключено.'} ${temp !== null ? `Дома ${formatNumber(temp)}°C${humidity !== null ? `, влажность ${formatNumber(humidity)}%` : ''}.` : 'Выберите комнату или запустите сценарий.'}</p>
-          <div class="hero__actions">
-            <button class="button button--primary" type="button" data-action="go-view" data-id="scenarios">${icon('sparkles')}Сценарии</button>
-            <button class="button button--glass" type="button" data-action="go-view" data-id="devices">${icon('grid')}Все устройства</button>
-          </div>
+          <p>${active ? `Сейчас работает ${active} ${plural(active, ['устройство', 'устройства', 'устройств'])}.` : 'Сейчас всё выключено.'}</p>
+          <div class="bento__clock">${new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</div>
         </div>
-        <div class="hero__visual" aria-hidden="true">
-          <svg class="hero__house" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.92)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
-  <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-          <div class="hero__stat hero__stat--temp"><strong>${temp === null ? '—' : `${formatNumber(temp)}°C`}</strong><span>температура дома</span></div>
-          <div class="hero__stat hero__stat--on"><strong>${active}</strong><span>включено сейчас</span></div>
+        <button class="bento__tile bento__tile--alice glass" type="button" data-action="open-assistant">
+          <span class="bento__orb" aria-hidden="true"></span>
+          <strong>Алиса рядом</strong><span>Разговор прямо в чате · Ctrl+Alt+A</span>
+        </button>
+        <button class="bento__tile glass" style="--tone:#35d07f" type="button" data-action="go-view" data-id="devices">
+          <span class="bento__num">${active}<small>/${devices().length}</small></span><span>устройств работает</span>
+        </button>
+        <button class="bento__tile glass" style="--tone:#a66bff" type="button" data-action="go-view" data-id="scenarios">
+          <span class="bento__num">${scenarios().filter((x) => x.is_active).length}</span><span>сценариев готово</span>
+        </button>
+        <div class="bento__tile glass" style="--tone:#38bdf8">
+          <span class="bento__num">${temp === null ? '—' : `${formatNumber(temp)}°`}</span><span>${humidity === null ? 'температура дома' : `дома · влажность ${formatNumber(humidity)}%`}</span>
         </div>
       </section>
-      ${summaryCards()}
       ${scenarios().length ? `<section class="section"><div class="section__head"><div><h2>Сценарии</h2><p>Запуск в одно нажатие, как в приложении «Дом с Алисой»</p></div><button class="section__link" type="button" data-action="go-view" data-id="scenarios">Все сценарии</button></div><div class="scenario-row">${scenarios().slice(0, 4).map(scenarioCard).join('')}</div></section>` : ''}
       ${favoriteEntities.length ? `<section class="section"><div class="section__head"><div><h2>Избранное</h2><p>То, чем вы пользуетесь чаще всего</p></div></div><div class="device-grid">${favoriteEntities.map(({ entity, kind }) => entityCard(entity, kind)).join('')}</div></section>` : ''}
       <section class="section">

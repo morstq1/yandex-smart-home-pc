@@ -22,7 +22,6 @@ const APP_NAME = 'Дом с Алисой для ПК';
 let mainWindow = null;
 let authWindow = null;
 let assistantWindow = null;
-let aliceCallWindow = null;
 let tray = null;
 let isQuitting = false;
 let oauthToken = '';
@@ -245,7 +244,7 @@ function createTray() {
     tray.setToolTip(APP_NAME);
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Алиса (Ctrl+Alt+A)', click: toggleAssistant },
-      { label: 'Позвонить Алисе', click: openAliceCall },
+      { label: 'Поговорить с Алисой', click: startAliceTalk },
       { label: 'Открыть умный дом', click: showMainWindow },
       { label: 'Обновить устройства', click: () => { showMainWindow(); mainWindow?.webContents.send('home:refresh-request'); } },
       { type: 'separator' },
@@ -525,29 +524,16 @@ function toggleAssistant() {
 }
 
 
-function openAliceCall() {
-  if (aliceCallWindow && !aliceCallWindow.isDestroyed()) {
-    aliceCallWindow.show(); aliceCallWindow.focus(); return;
-  }
-  aliceCallWindow = new BrowserWindow({
-    width: 520, height: 820, minWidth: 420, minHeight: 620,
-    show: false, frame: true, backgroundColor: '#101014',
-    icon: iconPath(), title: 'Алиса — звонок', autoHideMenuBar: true,
-    webPreferences: {
-      partition: 'persist:yandex-oauth',
-      contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
-    },
-  });
-  const callSession = session.fromPartition('persist:yandex-oauth');
-  callSession.setPermissionRequestHandler((_c, permission, callback) => callback(permission === 'media'));
-  callSession.setPermissionCheckHandler((_c, permission) => permission === 'media');
-  aliceCallWindow.loadURL('https://alice.yandex.ru/');
-  aliceCallWindow.once('ready-to-show', () => { aliceCallWindow?.show(); aliceCallWindow?.focus(); });
-  aliceCallWindow.on('closed', () => { aliceCallWindow = null; });
-  aliceCallWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//i.test(url)) shell.openExternal(url);
-    return { action: 'deny' };
-  });
+// Voice conversation lives in the assistant chat window itself.
+// No external Alice site is opened.
+function startAliceTalk() {
+  const wasOpen = assistantWindow && !assistantWindow.isDestroyed();
+  if (!wasOpen || !assistantWindow.isVisible()) toggleAssistant();
+  const win = assistantWindow;
+  if (!win) return;
+  const send = () => win.webContents.send('assistant:start-talk');
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send);
+  else send();
 }
 
 async function assistantHome() {
@@ -629,24 +615,42 @@ async function assistantAsk(rawText) {
       return { reply: on.length ? `Сейчас работает ${on.length} ${plural(on.length, ['устройство', 'устройства', 'устройств'])}: ${names(on)}.` : 'Сейчас всё выключено.' };
     }
     case 'scenario': {
-      await yandexRequest(`/scenarios/${encodeURIComponent(cmd.scenario.id)}/actions`, { method: 'POST', body: {} });
-      return { reply: `Запустила сценарий «${cmd.scenario.name}».` };
+      try {
+        await yandexRequest(`/scenarios/${encodeURIComponent(cmd.scenario.id)}/actions`, { method: 'POST', body: {} });
+        return { reply: `Запустила сценарий «${cmd.scenario.name}».` };
+      } catch (error) {
+        return { reply: `Сценарий «${cmd.scenario.name}» не запустился: ${error.message}` };
+      }
     }
     case 'scenario-not-found':
       return { reply: home.scenarios.length ? `Такого сценария не нашла. Есть: ${home.scenarios.map((s) => `«${s.name}»`).join(', ')}.` : 'Сценариев в доме пока нет.' };
     case 'device-not-found':
       return { reply: 'Не поняла, какое устройство. Назовите его как в приложении или скажите комнату, например «включи свет в кухне».' };
     case 'power': {
+      const done = [];
+      const failed = [];
       for (const device of cmd.devices) {
-        await yandexRequest('/devices/actions', {
-          method: 'POST',
-          body: deviceActionBody(device.id, { type: 'devices.capabilities.on_off', instance: 'on', value: cmd.on }),
-        });
+        try {
+          await yandexRequest('/devices/actions', {
+            method: 'POST',
+            body: deviceActionBody(device.id, { type: 'devices.capabilities.on_off', instance: 'on', value: cmd.on }),
+          });
+          done.push(device);
+        } catch (error) {
+          failed.push({ device, message: error.message });
+        }
       }
       mainWindow?.webContents.send('home:refresh-request');
-      return { reply: cmd.all
-        ? `${cmd.on ? 'Включила' : 'Выключила'} всё: ${cmd.devices.length} ${plural(cmd.devices.length, ['устройство', 'устройства', 'устройств'])}.`
-        : `${cmd.on ? 'Включила' : 'Выключила'} ${names(cmd.devices)}.` };
+      const verb = cmd.on ? 'Включила' : 'Выключила';
+      if (!failed.length) {
+        return { reply: cmd.all
+          ? `${verb} всё: ${done.length} ${plural(done.length, ['устройство', 'устройства', 'устройств'])}.`
+          : `${verb} ${names(done)}.` };
+      }
+      const failText = failed.map((f) => `${names([f.device])} — ${f.message}`).join(' ');
+      return { reply: done.length
+        ? `${verb} ${names(done)}. Не получилось: ${failText}`
+        : `Не получилось ${cmd.on ? 'включить' : 'выключить'}: ${failText}` };
     }
     case 'range': {
       const replies = [];
@@ -657,11 +661,15 @@ async function assistantAsk(rawText) {
         const min = cap?.parameters?.range?.min ?? (cmd.instance === 'brightness' ? 0 : 16);
         const max = cap?.parameters?.range?.max ?? (cmd.instance === 'brightness' ? 100 : 30);
         const value = Math.max(min, Math.min(max, cmd.value !== null ? cmd.value : current + cmd.delta));
-        await yandexRequest('/devices/actions', {
-          method: 'POST',
-          body: deviceActionBody(device.id, { type: 'devices.capabilities.range', instance: cmd.instance, value }),
-        });
-        replies.push(`«${device.name}» — ${value}${cmd.instance === 'brightness' ? '%' : '°C'}`);
+        try {
+          await yandexRequest('/devices/actions', {
+            method: 'POST',
+            body: deviceActionBody(device.id, { type: 'devices.capabilities.range', instance: cmd.instance, value }),
+          });
+          replies.push(`«${device.name}» — ${value}${cmd.instance === 'brightness' ? '%' : '°C'}`);
+        } catch (error) {
+          replies.push(`«${device.name}» не получилось: ${error.message}`);
+        }
       }
       mainWindow?.webContents.send('home:refresh-request');
       return { reply: `Готово: ${replies.join(', ')}.` };
@@ -757,7 +765,6 @@ function registerIpc() {
   ipcMain.handle('window:close', () => mainWindow?.close());
   ipcMain.handle('window:quit', () => { isQuitting = true; app.quit(); });
   ipcMain.handle('assistant:open', () => { toggleAssistant(); return { ok: true }; });
-  ipcMain.handle('assistant:call', () => { openAliceCall(); return { ok: true }; });
   ipcMain.handle('assistant:hide', () => { assistantWindow?.hide(); return { ok: true }; });
   ipcMain.handle('assistant:ask', (_event, text) => assistantAsk(text));
   ipcMain.handle('assistant:transcribe', (_event, base64, mime) => assistantTranscribe(base64, mime));

@@ -103,3 +103,17 @@ body {
 .mic-btn svg, .send-btn svg { width: 19px; height: 19px; }
 button:focus-visible, input:focus-visible { outline: 2px solid #b79cff; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Polish: chat motion + glass (animate / liquid-glass skills) */
+.msg{animation:msg-in .42s cubic-bezier(.23,1,.32,1) both}
+.msg--user{transform-origin:bottom right}
+.msg--alice{transform-origin:bottom left}
+@keyframes msg-in{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+.msg--user{background:linear-gradient(135deg,#7c5cff,#b04dff);box-shadow:0 8px 26px rgba(124,92,255,.42),inset 0 1px 0 rgba(255,255,255,.4)}
+.icon-btn{transition:transform .22s cubic-bezier(.23,1,.32,1),background .2s}
+.icon-btn:hover{transform:translateY(-1.5px)}
+.icon-btn:active{transform:scale(.92)}
+.chips button{transition:transform .22s cubic-bezier(.23,1,.32,1),background .2s}
+.chips button:hover{transform:translateY(-1.5px);background:rgba(255,255,255,.14)}
+.chips button:active{transform:scale(.95)}
+@media(prefers-reduced-motion:reduce){.msg{animation:none}}

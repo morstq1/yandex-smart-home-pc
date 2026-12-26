@@ -66,6 +66,14 @@ function hasCapability(device, typePart, instance) {
     && (!instance || cap.state?.instance === instance || cap.parameters?.instance === instance));
 }
 
+function isOnlineDevice(device) {
+  if (typeof device?.online === 'boolean') return device.online;
+  const status = device?.state?.status || device?.status || device?.state_info?.status;
+  if (typeof status === 'string') return status.toLowerCase() !== 'offline';
+  if (typeof device?.state === 'string') return device.state.toLowerCase() !== 'offline';
+  return true;
+}
+
 function isOn(device) {
   const cap = (device?.capabilities || []).find((c) => String(c.type || '').includes('on_off'));
   return cap?.state?.value === true;
@@ -148,7 +156,14 @@ function parseCommand(rawText, home) {
     if (/(все|всё|весь дом|все устройства)/.test(text)) {
       return { kind: 'power', on: turnOn, devices: devices.filter((d) => hasCapability(d, 'on_off')), all: true };
     }
-    const targets = findDevices(text).filter((d) => hasCapability(d, 'on_off'));
+    const bare = tokens(text.replace(/включи|выключи|включить|выключить/g, ' '));
+    if (bare.length === 1 && /свет|ламп/.test(bare[0])) {
+      const lights = devices.filter((d) => deviceKind(d) === 'light' && hasCapability(d, 'on_off'))
+        .sort((a, b) => Number(isOnlineDevice(b)) - Number(isOnlineDevice(a)));
+      if (lights.length) return { kind: 'power', on: turnOn, devices: lights };
+    }
+    const targets = findDevices(text).filter((d) => hasCapability(d, 'on_off'))
+      .sort((a, b) => Number(isOnlineDevice(b)) - Number(isOnlineDevice(a)));
     if (targets.length) return { kind: 'power', on: turnOn, devices: targets };
     return { kind: 'device-not-found' };
   }
@@ -164,4 +179,4 @@ function plural(n, forms) {
   return forms[2];
 }
 
-module.exports = { normalize, parseCommand, deviceKind, hasCapability, isOn, plural };
+module.exports = { normalize, parseCommand, deviceKind, hasCapability, isOn, isOnlineDevice, plural };

@@ -113,11 +113,23 @@ function actionResultError(payload) {
     for (const capability of item.capabilities || []) {
       const result = capability?.state?.action_result;
       if (result?.status === 'ERROR') {
-        return result.error_message || result.error_code || 'Устройство отклонило команду.';
+        return friendlyDeviceError(result.error_code, result.error_message);
       }
     }
   }
   return null;
+}
+
+// Raw vendor errors (Tuya etc.) must never reach the user: no tids, no English.
+function friendlyDeviceError(code, message) {
+  const text = `${code || ''} ${message || ''}`;
+  if (/UNREACHABLE|offline|not online|disconnected/i.test(text)) {
+    return 'Устройство не в сети. Проверьте, что оно включено в розетку и есть Wi-Fi, затем попробуйте ещё раз.';
+  }
+  if (/timeout|timed out/i.test(text)) return 'Устройство не ответило вовремя. Попробуйте ещё раз.';
+  if (/not supported|unsupported/i.test(text)) return 'Устройство не поддерживает эту команду.';
+  if (/permission|forbidden|unauthorized/i.test(text)) return 'Нет доступа к этому устройству. Войдите в Яндекс ещё раз.';
+  return 'Устройство отклонило команду. Попробуйте ещё раз чуть позже.';
 }
 
 function streamUrlFromAction(payload) {
@@ -157,6 +169,7 @@ module.exports = {
   deviceActionBody,
   groupActionBody,
   actionResultError,
+  friendlyDeviceError,
   streamUrlFromAction,
   friendlyApiError,
 };
